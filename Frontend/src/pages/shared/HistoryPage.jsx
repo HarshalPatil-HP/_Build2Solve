@@ -1,54 +1,32 @@
 import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { scanService } from '../../services/scanService';
+import { loadHistoryPage } from '../../services/history';
 import StatusPill from '../../components/common/StatusPill';
 import { Search, Filter, Calendar, FileText, ChevronLeft, ChevronRight, Loader2, Camera } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function HistoryPage() {
-  const [scans, setScans] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
   const [page, setPage] = useState(1);
-  const [limit] = useState(10);
-  const [totalPages, setTotalPages] = useState(1);
+  const [attempt, setAttempt] = useState(0);
+  const [response, setResponse] = useState(null);
   const [statusFilter, setStatusFilter] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
 
-  const fetchScans = async () => {
-    setLoading(true);
-    setError(null);
-    try {
-      const response = await scanService.getScans({
-        page,
-        limit,
-        status: statusFilter || undefined,
-      });
-      const data = response.data || response;
-      if (Array.isArray(data)) {
-        setScans(data);
-        setTotalPages(1);
-      } else {
-        setScans(data.scans || data.docs || []);
-        setTotalPages(data.totalPages || Math.ceil((data.total || 1) / limit));
-      }
-    } catch (err) {
-      setError(err.message || 'Failed to load scan history.');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchScans();
-  }, [page, statusFilter]);
+    let active = true;
+    loadHistoryPage(page).then(result => {
+      if (active) setResponse({ ...result, page, attempt });
+    });
+    return () => { active = false; };
+  }, [page, attempt]);
 
-  const filteredScans = scans.filter((s) => {
-    if (!searchQuery) return true;
-    const name = s.productName || s.analysis?.fields?.genericName?.value || '';
-    const id = s._id || s.id || '';
-    return name.toLowerCase().includes(searchQuery.toLowerCase()) || id.toLowerCase().includes(searchQuery.toLowerCase());
-  });
+  const loading = response?.page !== page || response?.attempt !== attempt;
+  const { rows = [], error, totalPages = 1, totalCount = 0 } = response || {};
+  const query = searchQuery.trim().toLowerCase();
+  const filteredScans = rows.filter(row =>
+    (!statusFilter || row.overallStatus === statusFilter) &&
+    (row.name.toLowerCase().includes(query) || row.scanId?.toLowerCase().includes(query))
+  );
 
   return (
     <div className="space-y-6">
@@ -76,7 +54,7 @@ export default function HistoryPage() {
           <Search className="absolute left-3 top-2.5 h-4 w-4 text-text-secondary" />
           <input
             type="text"
-            placeholder="Search by product name or ID..."
+            placeholder="Search this page by product name or ID..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-full rounded-lg border border-border bg-bg pl-9 pr-3 py-1.5 text-xs focus:border-primary focus:bg-surface focus:outline-none"
@@ -87,17 +65,17 @@ export default function HistoryPage() {
         <div className="flex items-center gap-2 w-full sm:w-auto justify-end">
           <Filter className="h-4 w-4 text-text-secondary" />
           <select
+            aria-label="Status on this page"
             value={statusFilter}
             onChange={(e) => {
               setStatusFilter(e.target.value);
-              setPage(1);
             }}
             className="rounded-lg border border-border bg-bg px-3 py-1.5 text-xs font-semibold text-text-primary focus:border-primary focus:outline-none"
           >
-            <option value="">All Statuses</option>
+            <option value="">All statuses on this page</option>
             <option value="compliant">Compliant</option>
-            <option value="non_compliant">Non-Compliant</option>
-            <option value="needs_review">Needs Review</option>
+            <option value="non-compliant">Non-Compliant</option>
+            <option value="needs-review">Needs Review</option>
           </select>
         </div>
       </div>
@@ -114,7 +92,7 @@ export default function HistoryPage() {
           <p>{error}</p>
           <button
             type="button"
-            onClick={fetchScans}
+            onClick={() => setAttempt(attempt + 1)}
             className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-semibold text-white hover:bg-primary-light"
           >
             Retry
@@ -128,27 +106,25 @@ export default function HistoryPage() {
           <div className="space-y-1">
             <h3 className="text-base font-bold text-text-primary">No scans found</h3>
             <p className="text-xs text-text-secondary max-w-sm mx-auto">
-              No scan dockets match your search or filter criteria. Perform a new product scan to build your audit trail.
+              {totalCount ? 'No matches on this page. Adjust your filters or choose another page.' : 'Your scan history is empty.'}
             </p>
           </div>
           <Link
             to="/scan"
             className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-primary-light"
           >
-            Start First Scan
+            Start a scan
           </Link>
         </div>
       ) : (
         <div className="space-y-3">
-          {filteredScans.map((s) => {
-            const scanId = s._id || s.id;
-            const name = s.productName || s.analysis?.fields?.genericName?.value || 'Packaged Commodity';
-            const dateStr = s.createdAt ? format(new Date(s.createdAt), 'dd MMM yyyy, HH:mm') : 'Recently';
-            const imageThumb = Array.isArray(s.imageUrls) ? s.imageUrls[0] : s.imageUrls;
+          {filteredScans.map((s, index) => {
+            const { scanId, name, imageThumb } = s;
+            const dateStr = s.createdAt ? format(new Date(s.createdAt), 'dd MMM yyyy, HH:mm') : 'Unavailable';
 
             return (
               <div
-                key={scanId}
+                key={scanId || `missing-${index}`}
                 className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 rounded-xl border border-border bg-surface p-4 shadow-xs hover:border-primary/40 transition-all"
               >
                 <div className="flex items-center gap-3">
@@ -170,13 +146,13 @@ export default function HistoryPage() {
                         <Calendar className="h-3 w-3" />
                         {dateStr}
                       </span>
-                      <span>Category: <strong className="uppercase">{s.category || 'general'}</strong></span>
-                      <span className="hidden md:inline font-mono">ID: {scanId.substring(0, 8)}...</span>
+                      <span>Category: <strong className="uppercase">{s.category || 'Unavailable'}</strong></span>
+                      <span className="hidden md:inline font-mono">ID: {scanId ? scanId.slice(0, 8) : 'Unavailable'}</span>
                     </div>
                   </div>
                 </div>
 
-                <div className="flex items-center gap-2 shrink-0">
+                {scanId && <div className="flex items-center gap-2 shrink-0">
                   <Link
                     to={`/scan/${scanId}/result`}
                     className="flex-1 sm:flex-none rounded-lg border border-border bg-bg px-3 py-1.5 text-center text-xs font-bold text-text-primary hover:bg-surface hover:text-primary transition-colors"
@@ -190,7 +166,7 @@ export default function HistoryPage() {
                   >
                     <FileText className="h-4 w-4" />
                   </Link>
-                </div>
+                </div>}
               </div>
             );
           })}
@@ -198,7 +174,7 @@ export default function HistoryPage() {
       )}
 
       {/* Pagination Controls */}
-      {totalPages > 1 && (
+      {!loading && !error && totalPages > 1 && (
         <div className="flex items-center justify-between border-t border-border pt-4 text-xs">
           <span className="text-text-secondary">
             Page <strong className="text-text-primary">{page}</strong> of <strong className="text-text-primary">{totalPages}</strong>
