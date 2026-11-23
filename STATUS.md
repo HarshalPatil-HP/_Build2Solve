@@ -1,6 +1,9 @@
 # SahiScan status
 
 ## Done and verified
+- Extraction heading aliases and strict price/date validation: Backend npm run test:core passed. Placement requires three pass-status mandatory declarations.
+- Offline e9sd replay with seed rules: MRP/date/quantity null, placement needs-review. OCR reads NETQTY: 949g; the printed 94g is not recovered.
+- Proposed report layout and source-only PDF diagnosis are in docs/REPORT_DESIGN.md; implementation awaits approval.
 - History consumes server pagination and populated products. Search and status apply to the current page. Frontend npm run lint/build and five verify scripts exited 0, including mocked verifyHistory. Browser checks: UNTESTED.
 - Five lazy page chunks verified by Frontend npm run build (1.01s). Lint and all four verification scripts exited 0. Browser checks: UNTESTED.
 - History report links open Result. Breadcrumbs link only to configured pages. Browser checks: UNTESTED.

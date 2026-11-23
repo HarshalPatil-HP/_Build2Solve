@@ -64,12 +64,12 @@ const checkFontSize = ({ matchedBlocks, packageWidthCm, packageHeightCm, imageHe
   };
 };
 
-const checkPlacement = ({ matchedBlocks, imageHeightPx }) => {
+const checkPlacement = ({ matchedBlocks, imageHeightPx, verifiedFields = [] }) => {
   const mandatory = ['manufacturer', 'mrp', 'netQuantity', 'genericName', 'consumerCare'];
   const byImage = new Map();
   for (const field of mandatory) {
     const block = matchedBlocks[field];
-    if (!block) continue;
+    if (!block || !verifiedFields.includes(field)) continue;
     const index = block.imageIndex ?? 0;
     if (!byImage.has(index)) byImage.set(index, []);
     byImage.get(index).push({ field, block });
@@ -77,7 +77,7 @@ const checkPlacement = ({ matchedBlocks, imageHeightPx }) => {
   const selected = [...byImage.values()].sort((a, b) => b.length - a.length)[0] || [];
   const points = selected.map(({ block }) => blockCenter(block));
 
-  if (points.length < 2) {
+  if (points.length < 3) {
     return {
       fieldName: 'placement',
       detected: false,
@@ -261,7 +261,7 @@ const runRuleEngine = async ({
 
   // Placement heuristic
   if (rulesByField.has('placement')) {
-    fieldResults.push({ ...checkPlacement({ matchedBlocks, imageHeightPx }), ruleReference: rulesByField.get('placement').ruleNumber });
+    fieldResults.push({ ...checkPlacement({ matchedBlocks, imageHeightPx, verifiedFields: fieldResults.filter(field => field.status === 'pass').map(field => field.fieldName) }), ruleReference: rulesByField.get('placement').ruleNumber });
   }
 
   // GM label — food only

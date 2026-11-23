@@ -118,3 +118,13 @@ verifyRule26Quantity().then(verifyExtraction).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
+
+const { checkPlacement } = require('../src/services/ruleEngine.service');
+const placementBlocks = Object.fromEntries(['mrp', 'netQuantity', 'consumerCare'].map(field =>
+  [field, { x: 10, y: 10, width: 10, height: 10 }]));
+assert.equal(checkPlacement({ matchedBlocks: placementBlocks, imageHeightPx: 100 }).status, 'needs-review');
+assert.equal(checkPlacement({ matchedBlocks: placementBlocks, imageHeightPx: 100,
+  verifiedFields: ['mrp', 'netQuantity'] }).status, 'needs-review');
+assert.equal(checkPlacement({ matchedBlocks: placementBlocks, imageHeightPx: 100,
+  verifiedFields: Object.keys(placementBlocks) }).status, 'pass');
+console.log('Placement passed: fewer than three verified declarations need review');
