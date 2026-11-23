@@ -1,6 +1,6 @@
 # Proposed SahiScan report layout
 
-OPINION. Design proposal awaiting approval. PDF and DOCX generation has not been changed.
+Implemented shared PDF/DOCX structure on task/extraction-report-fix. Live delivery and opening remain UNTESTED.
 
 ## Structure reference
 
@@ -28,8 +28,18 @@ Footer: scan ID and page number. Avoid government emblems, logos and Government 
 
 ## PDF delivery diagnosis from source
 
-Backend/src/config/cloudinary.js uploads both formats with resource_type raw and uses filename as public_id. Backend/src/services/report.service.js now supplies .pdf or .docx extensions and stores secure_url. The current PDF and DOCX layouts are sequential text, without the proposed tables or embedded evidence images.
+Backend/src/config/cloudinary.js uploads both formats with resource_type raw and uses filename as public_id. Backend/src/services/report.service.js now supplies .pdf or .docx extensions and stores secure_url. The previous PDF and DOCX layouts were sequential text. The implemented builders use tables and fetch stored evidence URLs, displaying Evidence unavailable on failure.
 
 Cloudinary documents that PDF delivery is blocked by default for free accounts and can be enabled in product environment Security settings. This can explain PDF delivery failing while DOCX succeeds. The project's actual plan, setting, failing URL response and cached response are UNVERIFIED. No Cloudinary request or dashboard change was made. Source: https://cloudinary.com/documentation/image_delivery_options
 
 The report endpoint returns JSON metadata containing the file URL. It does not stream a PDF attachment with Content-Disposition itself. A successful metadata response therefore does not verify file delivery or browser opening. Live PDF/DOCX opening remains UNTESTED.
+
+## Bundled font and offline verification
+
+Backend/assets/fonts/NotoSansDevanagari.ttf is the unmodified variable font from Google Fonts, copyright The Noto Project Authors. It is licensed under SIL Open Font License 1.1. The bundled OFL.txt preserves the licence and copyright notice. The licence permits redistribution and embedding with its conditions. Font source https://github.com/google/fonts/tree/main/ofl/notosansdevanagari and licence https://raw.githubusercontent.com/google/fonts/main/ofl/notosansdevanagari/OFL.txt
+
+PDFKit embeds the font. DOCX requests Noto Sans Devanagari; Word font availability/fallback depends on the viewer. PDF page rendering verified the Hindi header and table layout. DOCX visual rendering and live PDF/DOCX opening are UNTESTED.
+
+Run node scripts/verifyReports.js from Backend. The script requires Python with pypdf for PDF text extraction. It creates mock reports in an OS temp folder without invoking upload functions. Evidence fetch is injected and fails intentionally for the failure case. PDF and DOCX contain numbered sections, tables, the summary note and the evidence fallback.
+
+Raw warning and visual-verification statuses are retained in rows and counted under needs-review. Stored violations tied to fields with missing values are shown through the review findings instead. The stored scan is never modified. Unsupported evidence encodings also display Evidence unavailable.

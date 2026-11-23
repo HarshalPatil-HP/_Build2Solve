@@ -1,6 +1,7 @@
 # SahiScan status
 
 ## Done and verified
+- Structured PDF/DOCX builders and bundled OFL Noto font: Backend npm run test:core and node scripts/verifyReports.js passed. PDF rendering checked. Live PDF/DOCX opening and DOCX visual rendering: UNTESTED.
 - Extraction heading aliases and strict price/date validation: Backend npm run test:core passed. Placement requires three pass-status mandatory declarations.
 - Offline e9sd replay with seed rules: MRP/date/quantity null, placement needs-review. OCR reads NETQTY: 949g; the printed 94g is not recovered.
 - Proposed report layout and source-only PDF diagnosis are in docs/REPORT_DESIGN.md; implementation awaits approval.
