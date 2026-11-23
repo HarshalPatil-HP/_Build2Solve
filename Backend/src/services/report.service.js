@@ -143,22 +143,33 @@ async function buildPdfBuffer(scan, violations, { fetchImage = fetch } = {}) {
   return done;
 }
 
+// Keep Latin text in the document font and let Word shape Hindi runs separately.
+function wordRuns(text, bold = false) {
+  return String(text).split(/([\u0900-\u097f]+(?:[ \u200c\u200d]+[\u0900-\u097f]+)*)/u)
+    .filter(Boolean).map(part => new TextRun({
+      text: part, bold,
+      ...(/[\u0900-\u097f]/u.test(part) && {
+        font: { cs: 'Noto Sans Devanagari' }, complexScript: true,
+      }),
+    }));
+}
+
 async function buildDocxBuffer(scan, violations, { fetchImage = fetch } = {}) {
   const data = content(scan, violations);
   const images = await evidence(scan, fetchImage);
   const children = [];
-  const para = text => new Paragraph({ text, spacing: { after: 120 } });
-  const heading = text => children.push(new Paragraph({ text, heading: HeadingLevel.HEADING_1, keepNext: true }));
+  const para = text => new Paragraph({ children: wordRuns(text), spacing: { after: 120 } });
+  const heading = text => children.push(new Paragraph({ children: wordRuns(text), heading: HeadingLevel.HEADING_1, keepNext: true }));
   const table = (headers, rows) => children.push(new Table({
     width: { size: 100, type: WidthType.PERCENTAGE },
     rows: [headers, ...rows].map((row, index) => new TableRow({
       tableHeader: index === 0,
       children: row.map(value => new TableCell({ children: [new Paragraph({
-        children: [new TextRun({ text: String(value), bold: index === 0 })],
+        children: wordRuns(value, index === 0),
       })] })),
     })),
   }));
-  children.push(new Paragraph({ text: TITLE, heading: HeadingLevel.TITLE }),
+  children.push(new Paragraph({ children: wordRuns(TITLE), heading: HeadingLevel.TITLE }),
     para('Subject: Compliance check under Legal Metrology (Packaged Commodities) Rules, 2011'));
   heading('1. Product details'); table(['Detail', 'Value'], data.product);
   heading('2. Automated summary'); children.push(...data.summary.map(para));
@@ -184,7 +195,7 @@ async function buildDocxBuffer(scan, violations, { fetchImage = fetch } = {}) {
   children.push(para(DISCLAIMER), para('Verified by ____________________'),
     para('Date ____________________'), para('Signature ____________________'));
   return Packer.toBuffer(new Document({
-    styles: { default: { document: { run: { font: 'Noto Sans Devanagari', size: 20 } } } },
+    styles: { default: { document: { run: { font: 'Calibri', size: 20 } } } },
     sections: [{ properties: { page: { size: { width: 11906, height: 16838 },
       margin: { top: 1020, bottom: 1020, left: 1020, right: 1020 } } },
       footers: { default: new Footer({ children: [new Paragraph({

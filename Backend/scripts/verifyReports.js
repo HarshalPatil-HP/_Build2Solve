@@ -29,7 +29,15 @@ async function main() {
     fs.writeFileSync(docx, await buildDocxBuffer(scan, [], options));
     const pdfText = execFileSync('python', ['-c', 'from pypdf import PdfReader;import sys;print(chr(32).join(p.extract_text() for p in PdfReader(sys.argv[1]).pages))', pdf], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
     const { unzipSync, strFromU8 } = require('fflate');
-    const wordText = strFromU8(unzipSync(fs.readFileSync(docx))['word/document.xml']);
+    const entries = unzipSync(fs.readFileSync(docx));
+    const wordText = strFromU8(entries['word/document.xml']);
+    const defaults = strFromU8(entries['word/styles.xml']).match(/<w:docDefaults>.*?<\/w:docDefaults>/s)?.[0];
+    assert.match(defaults, /w:ascii="Calibri"/);
+    assert.match(defaults, /w:hAnsi="Calibri"/);
+    const hindi = wordText.match(/<w:r>.*?<\/w:r>/gs).find(run => run.includes('सही स्कैन'));
+    assert.match(hindi, /w:cs="Noto Sans Devanagari"/);
+    assert(!hindi.includes('SahiScan'));
+    console.log('PASS DOCX: Calibri defaults and Hindi header complex-script font');
     for (const [file, text] of [[pdf, pdfText], [docx, wordText]]) {
       assert(fs.statSync(file).size > 1000);
       for (const heading of ['Product details', 'Automated summary', 'Rule 6 declarations',
