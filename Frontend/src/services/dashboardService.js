@@ -6,4 +6,13 @@ export const dashboardService = {
   },
 };
 
+export async function loadDashboardSummary() {
+  try {
+    const response = await dashboardService.getSummary();
+    return { data: response.data ?? null };
+  } catch {
+    return { error: true };
+  }
+}
+
 export default dashboardService;

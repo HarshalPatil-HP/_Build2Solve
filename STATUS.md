@@ -1,6 +1,7 @@
 # SahiScan status
 
 ## Done and verified
+- Admin dashboard uses dashboard summary metrics. Frontend lint/build and all six verify scripts exited 0, including mocked errors, zero values and non-admin denial. Browser checks: UNTESTED.
 - G1 standalone Gemini extractor and field comparison: node scripts/verifyGemini.js (mocked). Live smoke UNTESTED.
 - DOCX uses Calibri for Latin and Noto Sans Devanagari for Hindi runs. Backend verifyReports.js checked generated XML for all three cases. Opening in Word: UNTESTED.
 - Structured PDF/DOCX builders and bundled OFL Noto font: Backend npm run test:core and node scripts/verifyReports.js passed. PDF rendering checked. Live PDF/DOCX opening and DOCX visual rendering: UNTESTED.
