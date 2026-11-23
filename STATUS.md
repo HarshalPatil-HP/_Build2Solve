@@ -1,6 +1,7 @@
 # SahiScan status
 
 ## Done and verified
+- G1 standalone Gemini extractor and field comparison: node scripts/verifyGemini.js (mocked). Live smoke UNTESTED.
 - DOCX uses Calibri for Latin and Noto Sans Devanagari for Hindi runs. Backend verifyReports.js checked generated XML for all three cases. Opening in Word: UNTESTED.
 - Structured PDF/DOCX builders and bundled OFL Noto font: Backend npm run test:core and node scripts/verifyReports.js passed. PDF rendering checked. Live PDF/DOCX opening and DOCX visual rendering: UNTESTED.
 - Extraction heading aliases and strict price/date validation: Backend npm run test:core passed. Placement requires three pass-status mandatory declarations.
