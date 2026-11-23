@@ -3,11 +3,11 @@ const { Rule } = require('../models');
 const DEFAULT_PATTERNS = {
   // Accept common OCR substitutions (S/5, I/1) but retain the price marker
   // so ordinary label numbers are not mistaken for an MRP.
-  mrp: /(?:mrp|maximum\s+retail\s+price|(?:rs|r[5s]|₹)\.?)[^\d₹]{0,12}(\d{1,5}(?:[.,]\d{1,2})?)(?:\s*\/-?)?/i,
+  mrp: /(?:\bM\.?R\.?P\.?|\bmaximum\s+retail\s+price|\bRs\.?|₹)[ \t:₹.=-]*(?:Rs\.?[ \t]*)?\d{1,5}(?:[.,]\d{1,2})?(?:\s*\/-?)?/i,
   netQuantity: /\d+(\.\d+)?\s?(g|kg|ml|l|gm|gms)\b/i,
   // Bare digit runs are deliberately excluded: they could be a FSSAI licence
   // or consumer-care number, not a manufacture/batch date.
-  mfgDate: /(?:(?:mfg|manufactured|packed|batch|b\.\s*no\.?)\s*[:#-]?\s*)?(\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|[a-z]{3,9}\s?\d{4})/i,
+  mfgDate: /\b(?:\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{1,2}[\/-]\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[ \t-]*\d{4})\b/i,
   // A long uninterrupted number is not automatically consumer care: FSSAI,
   // GST, batch and licence numbers are common on labels. Phone candidates
   // require a consumer-contact cue and a valid Indian/toll-free shape.
@@ -55,7 +55,7 @@ const indexWords = (text, blocks) => {
 const wordsIn = (words, start, end) =>
   words.filter(word => word.start < end && word.end > start).map(word => word.block);
 
-const quantityHeading = /\bNET\s+(?:WT\.?|WEIGHT|QUANTITY)\b/gi;
+const quantityHeading = /\bNET\s+(?:WT\.?|WEIGHT|QUANTITY|QTY|CONTENTS?)\b/gi;
 const otherQuantityContext = /\b(?:sugars?|fat|energy|per\s+serv(?:e|ing)|cook|add|each)\b/i;
 
 const isDeclaredQuantity = (text, match, words, boxes) => {
@@ -110,6 +110,13 @@ const extractFields = async (ocrResults, category = 'all') => {
       for (const match of allMatches(rawText, pattern, field)) {
         const matchedBlocks = wordsIn(words, match.index, match.index + match.value.length);
         if (field === 'netQuantity' && !isDeclaredQuantity(rawText, match, words, matchedBlocks)) continue;
+        // Apply built-in safety validation even when a DB regex is broader.
+        if (['mrp', 'mfgDate'].includes(field)) {
+          const line = rawText.slice(rawText.lastIndexOf('\n', match.index - 1) + 1).split('\n')[0];
+          const exact = match.value.match(DEFAULT_PATTERNS[field]);
+          if (!exact || exact[0] !== match.value ||
+            /\b(?:ingredients?|acidity|regulators?|call|contact|consumer|phone)\b/i.test(line)) continue;
+        }
         const confidence = matchedBlocks.length
           ? matchedBlocks.reduce((sum, block) => sum + Number(block.confidence || 0), 0) / matchedBlocks.length
           : 0;

@@ -84,6 +84,14 @@ async function verifyExtraction() {
     const manufacturer = await extract('Acme\nMarketed by: Acme');
     assert.equal(manufacturer.matchedBlocks.manufacturer.y, 18);
     assert.equal(manufacturer.fieldConfidence.manufacturer, 53);
+    for (const heading of ['NET QTY', 'NET CONTENT', 'NET CONTENTS']) {
+      assert.equal((await extract(heading + ': 94g')).fields.netQuantity, '94g');
+    }
+    const junk = await extract('Acidity Regulators (330\nOR CALL US AT 1800');
+    assert.equal(junk.fields.mrp, null);
+    assert.equal(junk.fields.mfgDate, null);
+    assert.equal((await extract('M.R.P. Rs 85.00')).fields.mrp, 'M.R.P. Rs 85.00');
+    assert.equal((await extract('MFD: Jan 2026')).fields.mfgDate, 'Jan 2026');
     const below = await extract('NET WEIGHT\n100g');
     assert.equal(below.fields.netQuantity, '100g');
     for (const text of [prefix + ' wg', '0g', 'NET WT 0g', 'NET WT 20g each']) {
