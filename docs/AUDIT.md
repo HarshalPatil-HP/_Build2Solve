@@ -342,3 +342,5 @@ conflicts, and pass normalized fields plus boxes to the existing deterministic
 rule engine. The vision model may propose facts; it must not decide legal
 pass/fail. Keep the current rule engine as the only compliance decision-maker
 and show “needs review” whenever evidence is weak or conflicting.
+
+The root tree above records the audit date. The [production PRD](archive/SIH26034_PRODUCTION_PRD.md), [technical PRD](archive/SIH26034_Technical_PRD.pdf) and [frontend progress notes](archive/FRONTEND_PROGRESS.md) are now archived.
