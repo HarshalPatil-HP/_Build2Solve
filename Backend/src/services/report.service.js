@@ -5,18 +5,13 @@ const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, Tab
 const { uploadRaw } = require('../config/cloudinary');
 const { Report } = require('../models');
 const { getImageDimensions } = require('../utils/imageDimensions.util');
+const fieldLabels = require('../../../Frontend/src/shared/scanFieldLabels.json');
 
 const FONT = path.join(__dirname, '../../assets/fonts/NotoSansDevanagari.ttf');
 const TITLE = 'SahiScan | सही स्कैन - Label Compliance Inspection Report';
 const NOTICE = 'Missing declarations are listed under Findings requiring review, not under Violations.';
 const DISCLAIMER = 'AI findings are advisory and must be verified by an inspector.';
-const LABELS = {
-  manufacturer: 'Manufacturer', genericName: 'Generic commodity name', netQuantity: 'Net quantity',
-  mfgDate: 'Manufacturing date', mrp: 'Maximum retail price', consumerCare: 'Consumer care',
-  countryOfOrigin: 'Country of origin', readability: 'Readability', misleadingWords: 'Misleading words',
-  fontSize: 'Font size', placement: 'Placement', gmLabel: 'GM declaration', vegNonVegDot: 'Vegetarian marking',
-};
-const label = name => LABELS[name] || String(name || 'Unknown field').replace(/([a-z])([A-Z])/g, '$1 $2');
+const label = name => Object.hasOwn(fieldLabels, name) ? fieldLabels[name] : name;
 const date = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : 'Unavailable';
 const status = field => field.ruleStatus || field.status || 'needs-review';
 const review = field => !['pass', 'exempt'].includes(status(field)) &&

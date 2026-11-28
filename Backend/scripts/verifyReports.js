@@ -17,6 +17,7 @@ async function main() {
         reason: 'Declaration not detected' },
       { fieldName: 'fontSize', value: null, status: 'needs-review', ruleReference: 'Rule 7',
         estimated: true, reason: 'Measurement unavailable' },
+      { fieldName: 'customField', value: 'Example', status: 'pass' },
     ], exemptionsApplied: ['Rule 6(a) — Mock exemption'], estimatedValues: ['fontSize'] },
   };
   let fetches = 0;
@@ -47,6 +48,10 @@ async function main() {
       assert(text.includes('Evidence unavailable'));
       assert(text.includes('Not detected'));
       assert(text.includes('Estimated'));
+      const unwrapped = text.replace(/\s+/g, ' ');
+      assert(unwrapped.includes('Manufacturer / packer'));
+      assert(unwrapped.includes('Numeral height (Rule 7)'));
+      assert(text.includes('customField'));
       assert(text.includes('Mock exemption'));
       assert(text.includes('Missing declarations are listed under Findings requiring review'));
     }

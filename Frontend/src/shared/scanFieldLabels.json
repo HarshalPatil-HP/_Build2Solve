@@ -1,0 +1,15 @@
+{
+  "genericName": "Generic name",
+  "netQuantity": "Net quantity",
+  "mrp": "MRP",
+  "mfgDate": "Manufacturing date",
+  "manufacturer": "Manufacturer / packer",
+  "consumerCare": "Consumer care details",
+  "countryOfOrigin": "Country of origin",
+  "fontSize": "Numeral height (Rule 7)",
+  "placement": "Placement (Rule 8)",
+  "readability": "Readability (Rule 9)",
+  "misleadingWords": "Misleading words (Rule 12(6))",
+  "gmLabel": "GM label (Rule 6(7))",
+  "vegNonVegDot": "Veg / non-veg mark (Rule 6(8))"
+}

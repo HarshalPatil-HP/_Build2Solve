@@ -6,6 +6,9 @@ import VegDotConfirmBox from './VegDotConfirmBox';
 import { ShieldCheck, AlertTriangle, XCircle, FileText, Download, AlertCircle, Lock, Building } from 'lucide-react';
 import { adaptScanResponse, getScanField, getFontMeasurement } from '../../services/scanAdapter';
 import ReportDownloadButton from '../../components/scan/ReportDownloadButton';
+import fieldLabels from '../../shared/scanFieldLabels.json';
+
+const label = name => Object.hasOwn(fieldLabels, name) ? fieldLabels[name] : name;
 
 export default function ScanResultCard({ scanData, role, onFileComplaint, onLockCase }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
@@ -162,7 +165,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
                   .map(name => getScanField(fields, name)),
                 ...fields.filter(field => !['genericName', 'netQuantity', 'mrp', 'mfgDate', 'manufacturer', 'consumerCare'].includes(field.fieldName)),
               ].map((field, index) => (
-                <FieldStatusRow key={field.fieldName + index} title={field.fieldName}
+                <FieldStatusRow key={field.fieldName + index} title={label(field.fieldName)}
                   ruleRef={field.ruleRef} status={field.status} ruleStatus={field.ruleStatus}
                   extractedValue={field.value == null ? null : String(field.value)}
                   reason={field.reason} />

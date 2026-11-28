@@ -1,5 +1,7 @@
 ## Done and verified
 
+- Result, PDF and DOCX share readable field labels. `node scripts/verifyFieldLabels.mjs` (Frontend) and `node scripts/verifyReports.js` (Backend) passed offline.
+
 - Added three team speaking notes for the first project discussion. Check headings with `rg "^## " docs/PROJECT_DISCUSSION.md`.
 - The student ran `node scripts/gemini-live-smoke.js`. Results are recorded in the project conversation.
 
