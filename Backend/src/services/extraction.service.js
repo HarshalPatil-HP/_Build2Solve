@@ -8,10 +8,8 @@ const DEFAULT_PATTERNS = {
   // Bare digit runs are deliberately excluded: they could be a FSSAI licence
   // or consumer-care number, not a manufacture/batch date.
   mfgDate: /\b(?:\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{1,2}[\/-]\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[ \t-]*\d{4})\b/i,
-  // A long uninterrupted number is not automatically consumer care: FSSAI,
-  // GST, batch and licence numbers are common on labels. Phone candidates
-  // require a consumer-contact cue and a valid Indian/toll-free shape.
-  consumerCare: /(?:[\w.+-]+@[\w-]+\.[a-z]{2,}|(?:(?:call(?:\s+us)?|contact|phone|tel(?:ephone)?|consumer\s*(?:care|services?))[^0-9]{0,25})((?:1800(?:[\s-]?\d){6})|(?:[6-9]\d{4}[\s-]?\d{5})))/i,
+  // Anchor both phone and email to consumer-contact text on the label.
+  consumerCare: /\b(?:call(?:\s+us)?|email(?:\s+us)?|feedback|consumer\s+(?:care|services?)|customer\s+care|contact|phone|tel(?:ephone)?)\s*(?:us\s+)?(?:at\s+)?[:.\-]?\s*([\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b|(?:1800(?:[ \t-]*\d){6}|[6-9](?:[ \t-]*\d){9})(?![ \t-]*\d))/i,
   genericName: /(?:generic\s+name|commodity|product\s+name|item\s+name|proprietary\s+food)(?:\s*[:\-–—]\s*|\s+)[a-z][a-z0-9 ,&()\-]{2,80}/i,
   manufacturer: /(?:mfg|manufactured|marketed|packed)\s*(?:by\s*)?[:\-]?\s*([a-z][a-z0-9 ,.&()\-]{3,160})/i,
   countryOfOrigin: /(?:country of origin|made in|product of)\s*[:\s]*([a-z\s]+)/i,
@@ -94,7 +92,8 @@ const extractFields = async (ocrResults, category = 'all') => {
   }).sort({ effectiveFrom: -1 }).lean();
   const patterns = { ...DEFAULT_PATTERNS };
   for (const rule of regexRules) {
-    if (!rule.fieldName || !rule.validationPattern) continue;
+    // Keep contact anchoring consistent even with older seeded regexes.
+    if (!rule.fieldName || !rule.validationPattern || rule.fieldName === 'consumerCare') continue;
     try { patterns[rule.fieldName] = new RegExp(rule.validationPattern, 'i'); } catch { /* ignore invalid admin regex */ }
   }
 
