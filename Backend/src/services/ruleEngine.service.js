@@ -195,20 +195,21 @@ const runRuleEngine = async ({
     }
 
     const confidence = fieldConfidence[check.name] || 0;
-    let status = fields[check.name] ? 'pass' : 'fail';
-    let reason = fields[check.name] ? 'Declaration detected' : 'Mandatory declaration missing';
-    if (check.name === 'netQuantity' && !(qtyGrams > 0)) {
+    let status = 'pass';
+    let reason = 'Declaration detected';
+    if (!fields[check.name]) {
+      status = 'needs-review';
+      reason = 'Not detected in this photo; it may be on another panel or missed by OCR';
+    } else if (check.name === 'netQuantity' && !(qtyGrams > 0)) {
       status = 'needs-review';
       reason = 'A positive net quantity could not be verified';
     } else if (conflicts[check.name]) {
       status = 'needs-review';
       reason = 'Conflicting values were detected across label images; manual verification required';
-    } else if (fields[check.name] && confidence < LOW_CONFIDENCE_THRESHOLD) {
+    } else if (confidence < LOW_CONFIDENCE_THRESHOLD) {
       status = 'needs-review';
       reason = `Declaration detected with low OCR confidence (${confidence.toFixed(1)}%); retake photo or verify manually`;
-    } else if (!fields[check.name] && overallConfidence < LOW_CONFIDENCE_THRESHOLD) {
-      status = 'needs-review';
-      reason = `Declaration was not detected and overall OCR confidence is low (${overallConfidence.toFixed(1)}%); retake photo before concluding it is missing`;
+
     }
 
     if (check.name === 'mrp' && extracted.mrpTaxPhraseMissing && status === 'pass') {
@@ -235,9 +236,9 @@ const runRuleEngine = async ({
     // removed when multi-image merging was introduced.
     detected: overallConfidence > 0,
     value: `${avgConf.toFixed(1)}% avg OCR confidence`,
-    status: avgConf >= 60 ? 'pass' : avgConf >= 40 ? 'needs-review' : 'fail',
+    status: avgConf >= 60 ? 'pass' : 'needs-review',
     ruleReference: 'Rule 9',
-    reason: avgConf >= 60 ? 'Label text appears legible (OCR confidence proxy)' : 'Low OCR confidence — label may not be legible; retake photo',
+    reason: avgConf >= 60 ? 'Label text appears legible (OCR confidence proxy)' : 'Low OCR confidence — retake the photo',
   });
 
   // Misleading words near quantity

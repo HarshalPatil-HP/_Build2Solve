@@ -120,7 +120,41 @@ async function verifyExtraction() {
   }
 }
 
-verifyRule26Quantity().then(verifyExtraction).catch((error) => {
+async function verifyReviewPolicy() {
+  const declarations = ['manufacturer', 'genericName', 'netQuantity', 'mfgDate', 'mrp', 'consumerCare', 'countryOfOrigin'];
+  const rules = [...declarations, 'readability'].map(fieldName => ({ fieldName }));
+  const originalFind = Rule.find;
+  Rule.find = () => ({ sort() { return this; }, lean: async () => rules });
+  const evaluate = extracted => runRuleEngine({ category: 'other', isImported: true,
+    extracted, matchedBlocks: {}, rawText: '', imageHeightPx: 100 });
+  try {
+    const high = await evaluate({ fields: {}, overallConfidence: 99 });
+    for (const name of declarations) {
+      const field = high.fields.find(row => row.fieldName === name);
+      assert.equal(field.status, 'needs-review');
+      assert.equal(field.reason, 'Not detected in this photo; it may be on another panel or missed by OCR');
+    }
+    assert(!high.fields.some(field => field.status === 'fail'));
+    assert.equal(high.overallStatus, 'needs-review');
+
+    const fields = Object.fromEntries(declarations.map(name => [name, name === 'netQuantity' ? '50g' : 'verified']));
+    const fieldConfidence = Object.fromEntries(declarations.map(name => [name, 99]));
+    const low = await evaluate({ fields, fieldConfidence, overallConfidence: 28 });
+    assert.equal(low.fields.find(field => field.fieldName === 'readability').status, 'needs-review');
+    assert.equal(low.overallStatus, 'needs-review');
+    assert.equal((await evaluate({ fields, fieldConfidence, overallConfidence: 99 })).overallStatus, 'compliant');
+
+    const violation = await evaluate({ fields: { ...fields, mrp: 'MRP 85' }, fieldConfidence,
+      overallConfidence: 99, mrpTaxPhraseMissing: true });
+    assert.equal(violation.fields.find(field => field.fieldName === 'mrp').status, 'fail');
+    assert.equal(violation.overallStatus, 'non-compliant');
+    console.log('Review policy passed: missing declarations and low readability need review; verified declarations pass; extracted MRP violation still fails');
+  } finally {
+    Rule.find = originalFind;
+  }
+}
+
+verifyRule26Quantity().then(verifyExtraction).then(verifyReviewPolicy).catch((error) => {
   console.error(error);
   process.exitCode = 1;
 });
