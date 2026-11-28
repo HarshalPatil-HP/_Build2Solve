@@ -1,3 +1,4 @@
+import { DEMO_AUTH_SCAN_ONLY } from '../../config/demoMode.js';
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import ImageUploader from '../../components/scan/ImageUploader';
@@ -72,6 +73,11 @@ export default function ScanPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
+      {DEMO_AUTH_SCAN_ONLY && (
+        <p className="rounded-lg border border-border bg-surface px-4 py-2 text-sm text-text-secondary">
+          Prototype in progress. Findings are advisory and must be verified by an inspector.
+        </p>
+      )}
       {/* Header Info */}
       <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">

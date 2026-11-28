@@ -1,3 +1,4 @@
+import { DEMO_AUTH_SCAN_ONLY } from '../config/demoMode.js';
 export const ROLES = {
   USER: 'user',
   COMPANY: 'company',
@@ -11,7 +12,7 @@ export const POST_LOGIN_PATH = {
   user: '/scan',
   company: '/scan',
   inspector: '/scan',
-  admin: '/admin/dashboard',
+  admin: DEMO_AUTH_SCAN_ONLY ? '/scan' : '/admin/dashboard',
 };
 
 /**

@@ -1,3 +1,4 @@
+import { DEMO_AUTH_SCAN_ONLY } from '../../config/demoMode.js';
 import { useState, useEffect } from 'react';
 import { useParams, useLocation, useNavigate } from 'react-router-dom';
 import ScanResultCard from '../../components/scan/ScanResultCard';
@@ -59,11 +60,11 @@ export default function ScanResultPage() {
         <p className="text-xs text-text-secondary">{error || 'Unable to load scan details.'}</p>
         <button
           type="button"
-          onClick={() => navigate('/history')}
+          onClick={() => navigate(DEMO_AUTH_SCAN_ONLY ? '/scan' : '/history')}
           className="inline-flex items-center gap-2 rounded-lg bg-primary px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-primary-light"
         >
           <ArrowLeft className="h-4 w-4" />
-          <span>Return to History</span>
+          <span>{DEMO_AUTH_SCAN_ONLY ? 'Return to Scan' : 'Return to History'}</span>
         </button>
       </div>
     );
@@ -74,7 +75,7 @@ export default function ScanResultPage() {
       <div className="flex items-center justify-between">
         <button
           type="button"
-          onClick={() => navigate(-1)}
+          onClick={() => navigate(DEMO_AUTH_SCAN_ONLY ? '/scan' : -1)}
           className="inline-flex items-center gap-2 rounded-lg border border-border bg-surface px-3 py-1.5 text-xs font-semibold text-text-secondary hover:bg-bg transition-colors"
         >
           <ArrowLeft className="h-4 w-4" />

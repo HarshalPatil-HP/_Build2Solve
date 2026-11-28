@@ -35,3 +35,5 @@ Commands below are recorded verification from the implementation commits.
 1. Check all five screens with existing records and appropriate roles.
 2. Verify PDF delivery and DOCX text in Word with the student.
 3. Review the proposed GitHub promotion and rollback steps before release.
+
+Demo scope — This branch shows Auth, Scan and Result only. History and Admin exist on `task/extraction-report-fix`. Set `DEMO_AUTH_SCAN_ONLY` to false in `Frontend/src/config/demoMode.js` to restore the five-screen UI.

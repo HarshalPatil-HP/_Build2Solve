@@ -2,6 +2,8 @@
 
 SahiScan is an MCA semester project that checks photographed package labels against implemented Legal Metrology rules. Tesseract reads the label, the extractor identifies declarations, and deterministic rules produce findings for an inspector to verify.
 
+This branch shows Auth, Scan and Result only. History and Admin exist on `task/extraction-report-fix`. Set `DEMO_AUTH_SCAN_ONLY` to false in `Frontend/src/config/demoMode.js` to restore the five-screen UI. Use a consumer account for the demo.
+
 ## Run locally in PowerShell
 
 Use a current Node.js 22 LTS installation, npm, a reachable MongoDB database and a Cloudinary account for live image storage and report delivery. Start both terminals at the repository root.
@@ -32,7 +34,7 @@ npm run dev
 
 Open the local URL printed by Vite. The default backend health endpoint is `http://localhost:5000/api/health`.
 
-## Stack and five screens
+## Stack and full-mode screens
 
 React, Vite and Tailwind provide the UI. Express, Mongoose and MongoDB handle authentication, scan records and rule data. Tesseract.js provides English/Hindi OCR. PDFKit and docx generate reports.
 

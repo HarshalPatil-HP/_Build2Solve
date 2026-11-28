@@ -1,3 +1,4 @@
+import { DEMO_AUTH_SCAN_ONLY } from '../config/demoMode.js';
 import { lazy, Suspense } from 'react';
 import { Navigate, Route, RouterProvider, createBrowserRouter, createRoutesFromElements } from 'react-router-dom';
 import AppShell from '../components/layout/AppShell';
@@ -24,8 +25,8 @@ const router = createBrowserRouter(
       <Route element={<AppShell />}>
         <Route path="scan" element={<RequireRole roles={["user","company","inspector"]}><ScanPage /></RequireRole>} />
         <Route path="scan/:id/result" element={<RequireRole roles={["user","company","inspector"]}><ScanResultPage /></RequireRole>} />
-        <Route path="history" element={<RequireRole roles={["user","company","inspector"]}><HistoryPage /></RequireRole>} />
-        <Route path="admin/dashboard" element={<RequireRole roles={["admin"]}><AdminDashboardPage /></RequireRole>} />
+        <Route path="history" element={DEMO_AUTH_SCAN_ONLY ? <Navigate to="/scan" replace /> : <RequireRole roles={["user","company","inspector"]}><HistoryPage /></RequireRole>} />
+        <Route path="admin/dashboard" element={DEMO_AUTH_SCAN_ONLY ? <Navigate to="/scan" replace /> : <RequireRole roles={["admin"]}><AdminDashboardPage /></RequireRole>} />
       </Route>
     </>
   )
