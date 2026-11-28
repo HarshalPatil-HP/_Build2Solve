@@ -1,5 +1,9 @@
 ## Done and verified
 
+- Browser rehearsal on localhost: consumer signup and login opened /scan, test2.jpeg produced readable field labels and review reasons, History reopened the same result, a blank PNG showed the retake message, /xyz showed Page not found, admin login displayed 29 scans and 14% compliance before this scan, and a normal user saw Access denied.
+- Live rehearsal reports: both stored file URLs returned HTTP 200. The three-page PDF rendered its Hindi heading; Word opened the DOCX and its rendered first page showed readable Latin and Hindi. Browser download-folder filenames were not independently verified.
+- Admin provisioning: `node --env-file=.env scripts/create-admin.js --confirm` printed `Admin account created.` Browser admin login subsequently succeeded.
+
 - Result, PDF and DOCX share readable field labels. `node scripts/verifyFieldLabels.mjs` (Frontend) and `node scripts/verifyReports.js` (Backend) passed offline.
 
 - Added three team speaking notes for the first project discussion. Check headings with `rg "^## " docs/PROJECT_DISCUSSION.md`.
@@ -24,9 +28,7 @@ Commands below are recorded verification from the implementation commits.
 
 ## Not yet done
 
-- Admin account provisioning with `node scripts/create-admin.js --confirm` is UNTESTED and requires an explicit operator run. The script defaults to dry run.
 
-- Final five-screen browser regression, live PDF opening and Word rendering after the font change: UNTESTED.
 - Gemini integration and consent UI are pending.
 - GitHub final-line promotion is pending approval.
 
