@@ -1,5 +1,8 @@
 ## Done and verified
 
+- Added three team speaking notes for the first project discussion. Check headings with `rg "^## " docs/PROJECT_DISCUSSION.md`.
+- The student ran `node scripts/gemini-live-smoke.js`. Results are recorded in the project conversation.
+
 Commands below are recorded verification from the implementation commits.
 
 - Backend offline: `npm run test:core` passed extraction, Rule 26, font and placement regression cases.
@@ -20,7 +23,7 @@ Commands below are recorded verification from the implementation commits.
 ## Not yet done
 
 - Final five-screen browser regression, live PDF opening and Word rendering after the font change: UNTESTED.
-- Gemini integration and consent UI are pending. The standalone student smoke script on this branch is UNTESTED.
+- Gemini integration and consent UI are pending.
 - GitHub final-line promotion is pending approval.
 
 ## Next steps

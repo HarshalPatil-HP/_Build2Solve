@@ -47,7 +47,3 @@ React, Vite and Tailwind provide the UI. Express, Mongoose and MongoDB handle au
 ## Interpreting results
 
 OCR can misread digits or miss a declaration. Unresolved findings need review. The readability gate checks readable text; `isLabel` remains unknown. Font height is an estimate that depends on the matched word and physical scale. Review the source image before relying on an automated result. Gemini extraction exists as a standalone module; the scan pipeline uses Tesseract. See [current verification and limits](STATUS.md).
-
-## AI usage
-
-AI assistants helped with code, diagnosis, tests and documentation. The student reviews the implementation and is responsible for explaining it in the viva. See [AI usage and fix history](docs/AI_USAGE.md).
