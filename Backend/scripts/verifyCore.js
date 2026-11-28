@@ -60,7 +60,8 @@ async function verifyExtraction() {
   const { extractFields } = require('../src/services/extraction.service');
   const originalFind = Rule.find;
   const rules = [{ fieldName: 'netQuantity', ruleNumber: 'Rule 6(c)' },
-    { fieldName: 'fontSize', ruleNumber: 'Rule 7' }];
+    { fieldName: 'fontSize', ruleNumber: 'Rule 7' },
+    { fieldName: 'consumerCare', ruleNumber: 'Rule 6(2)' }];
   Rule.find = query => ({ sort() { return this; }, lean: async () => query.validationType ? [] : rules });
   const evaluate = extracted => runRuleEngine({ category: 'other', extracted,
     matchedBlocks: extracted.matchedBlocks, rawText: '', imageHeightPx: 100 });
@@ -70,7 +71,7 @@ async function verifyExtraction() {
       text.split('\n').forEach((line, row) => {
         for (const word of line.matchAll(/\S+/g)) {
           blocks.push({ text: word[0], x: word.index * 8, y: row * 18,
-            width: word[0].length * 8, height: 12, confidence: 50 + blocks.length });
+            width: word[0].length * 8, height: 12, confidence: text.startsWith('OR CALL US') ? 95 : 50 + blocks.length });
         }
       });
       return extractFields([{ rawText: text, blocks, imageIndex: 0 }]);
@@ -103,6 +104,11 @@ async function verifyExtraction() {
         assert.equal(analysis.fields.find(field => field.fieldName === name)?.status, 'needs-review');
       }
     }
+    const contact = await extract('OR CALL US AT 1800 22 4020 OR EMAIL US AT CONSUMER.FEEDBACK@PEPSICO.COM');
+    assert.deepEqual(contact.allDetectedValues.consumerCare.sort(), ['1800 22 4020', 'CONSUMER.FEEDBACK@PEPSICO.COM']);
+    assert.equal((await evaluate(contact)).fields.find(f => f.fieldName === 'consumerCare').status, 'pass');
+    assert.equal((await extract('UNRELATED person@example.com 1800 22 4020')).fields.consumerCare, null);
+    console.log('Consumer care passed: anchored spaced phone and email detected; unrelated contacts ignored');
     const legacy = await extract('NET WT 100g');
     legacy.fields.netQuantity = '0g';
     legacy.fieldConfidence.netQuantity = 99;
