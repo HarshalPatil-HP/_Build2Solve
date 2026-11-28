@@ -24,6 +24,8 @@ Commands below are recorded verification from the implementation commits.
 
 ## Not yet done
 
+- Admin account provisioning with `node scripts/create-admin.js --confirm` is UNTESTED and requires an explicit operator run. The script defaults to dry run.
+
 - Final five-screen browser regression, live PDF opening and Word rendering after the font change: UNTESTED.
 - Gemini integration and consent UI are pending.
 - GitHub final-line promotion is pending approval.
