@@ -235,7 +235,7 @@ const createScan = async (req) => {
   await product.save();
   timings.rulesAndSaveMs = Date.now() - persistenceStarted;
 
-  return { ...toContract(scan), scan, analysis, violations, product };
+  return { ...toContract(scan, req.user), scan, analysis, violations, product };
   } finally {
     // Stop preparation or fetch if the OCR gate or another scan stage failed.
     aiController?.abort();
@@ -248,7 +248,11 @@ const createScan = async (req) => {
   }
 };
 
-const toContract = (scan) => ({
+const isOwner = (scan, user) => scan.scannedBy.toString() === String(user.userId);
+
+const toContract = (scan, user) => ({
+  isOwner: isOwner(scan, user),
+  confirmations: scan.confirmations ?? [],
   scanId: scan._id.toString(), isLabel: null,
   // Historical scans predate the gate, so readability cannot be asserted.
   unreadable: scan.contractImages ? false : null,
@@ -297,7 +301,31 @@ const getScanById = async (user, scanId) => {
   }
 
   const violations = await Violation.find({ scanId: scan._id });
-  return { ...toContract(scan), scan, violations };
+  return { ...toContract(scan, user), scan, violations };
+};
+
+const confirmSuggestion = async (user, scanId, body) => {
+  const fieldName = body?.fieldName;
+  if (!/^[a-f\d]{24}$/i.test(scanId) || !FIELDS.includes(fieldName) || Object.keys(body).length !== 1) {
+    throw new ApiError(400, 'Supply only a declaration field name', 'VALIDATION_ERROR');
+  }
+  const scan = await Scan.findById(scanId);
+  if (!scan) throw new ApiError(404, 'Scan not found', 'NOT_FOUND');
+  if (!isOwner(scan, user)) throw new ApiError(403, 'Only the scan owner can confirm', 'FORBIDDEN');
+
+  const field = scan.contractFields?.find(row => row.fieldName === fieldName);
+  const value = field?.aiSuggestion;
+  const quote = field?.evidence?.quote;
+  if (typeof value !== 'string' || !value.trim() || typeof quote !== 'string' || !quote.trim()) {
+    throw new ApiError(409, 'No stored suggestion with a quote for this field', 'NO_SUGGESTION');
+  }
+  // Only append evidence. The predicate makes repeat submissions a no-op.
+  await Scan.updateOne(
+    { _id: scanId, scannedBy: user.userId, 'confirmations.fieldName': { $ne: fieldName } },
+    { $push: { confirmations: { fieldName, confirmedBy: user.userId, confirmedAt: new Date(), value, quote } } },
+    { runValidators: true }
+  );
+  return getScanById(user, scanId);
 };
 
 const getScanReport = async (user, scanId, format = 'pdf') => {
@@ -327,4 +355,4 @@ const parseLocation = (location) => {
   }
 };
 
-module.exports = { createScan, getScans, getScanById, getScanReport };
+module.exports = { createScan, getScans, getScanById, getScanReport, confirmSuggestion };

@@ -1,0 +1,66 @@
+const assert = require('node:assert/strict');
+const { ObjectId } = require('mongoose').Types;
+const { Scan, Violation } = require('../src/models');
+const { confirmSuggestion, getScanById } = require('../src/services/scan.service');
+
+// Use the real schema with an in-memory document, never a database connection.
+async function main() {
+  const owner = { userId: String(new ObjectId()), role: 'user' };
+  const other = { userId: String(new ObjectId()), role: 'user' };
+  const fieldName = 'netQuantity';
+  const field = { fieldName, value: '94g', aiSuggestion: '5g', evidence: { quote: 'NET WT 5g', imageIndex: 0 },
+    status: 'needs-review', ruleStatus: 'pass', reviewRequired: true };
+  const doc = new Scan({
+    scannedBy: owner.userId, scannerRole: 'user', mode: 'public-check', productId: new ObjectId(),
+    contractFields: [field, { fieldName: 'mrp' }, { fieldName: 'genericName', aiSuggestion: 'Soap' }],
+    overallStatus: 'needs-review', reviewRequired: true, extractedFields: { netQuantity: '94g' },
+    analysis: { fields: [{ fieldName, value: '94g', status: 'pass' }] },
+  });
+  const id = String(doc._id);
+  const original = doc.toObject();
+  Scan.findById = () => Object.assign(Promise.resolve(doc), { populate: async () => doc });
+  Violation.find = async () => [];
+  Scan.updateOne = async (filter, update) => {
+    assert.deepEqual(filter, { _id: id, scannedBy: owner.userId, 'confirmations.fieldName': { $ne: fieldName } });
+    assert.deepEqual(Object.keys(update), ['$push']);
+    assert.deepEqual(Object.keys(update.$push), ['confirmations']);
+    if (!doc.confirmations.some(c => c.fieldName === filter['confirmations.fieldName'].$ne)) {
+      doc.confirmations.push(update.$push.confirmations);
+      await doc.validate();
+    }
+  };
+  const confirm = (user, body = { fieldName }) => confirmSuggestion(user, id, body);
+  for (const role of ['user', 'admin', 'inspector', 'company']) {
+    await assert.rejects(confirm({ ...other, role }), { statusCode: 403 });
+  }
+  await assert.rejects(confirm(owner, { fieldName, value: '100g' }), { statusCode: 400 });
+  await assert.rejects(confirm(owner, { fieldName: 'mrp' }), { statusCode: 409 });
+  await assert.rejects(confirm(owner, { fieldName: 'genericName' }), { statusCode: 409 });
+  assert.equal(doc.confirmations.length, 0);
+  console.log('PASS: non-owners, corrections, missing suggestions and missing quotes refused');
+
+  const first = await confirm(owner);
+  assert.equal(first.isOwner, true);
+  const [entry] = first.confirmations;
+  assert.equal(String(entry.confirmedBy), owner.userId);
+  assert(entry.confirmedAt instanceof Date);
+  assert.equal(entry.value, '5g');
+  assert.equal(entry.quote, 'NET WT 5g');
+  const saved = doc.toObject();
+  const repeat = await confirm(owner);
+  assert.deepEqual(doc.toObject(), saved);
+  const detail = await getScanById(owner, id);
+  for (const result of [first, repeat, detail]) {
+    assert.equal(result.confirmations.length, 1);
+    assert.equal(result.overallStatus, original.overallStatus);
+    assert.equal(result.fields[0].ruleStatus, 'pass');
+    assert.equal(result.fields[0].status, 'needs-review');
+    assert.equal(result.reviewRequired, true);
+  }
+  assert.deepEqual({ ...saved, confirmations: [] }, original);
+  console.log('PASS: owner records stored value and quote once; repeat and GET preserve timestamp, OCR, rules and verdict');
+}
+main().catch(error => {
+  console.error('Confirmation test failed', error.name, error.stack.match(/verifyConfirm\.js:\d+/)?.[0]);
+  process.exitCode = 1;
+});

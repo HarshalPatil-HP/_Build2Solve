@@ -103,7 +103,9 @@ async function run(options = {}) {
   const scanFiles = [0, 1].map(() => ({ buffer: Buffer.alloc(1), mimetype: 'image/png' }));
   const post = await createScan({ user, body: value, scanFiles });
   const get = await getScanById(user, post.scanId);
-  for (const key of ['fields', 'reviewRequired', 'overallStatus', 'scanId', 'images']) {
+  assert.equal(post.isOwner, true);
+  assert.deepEqual(Array.from(post.confirmations), []);
+  for (const key of ['fields', 'reviewRequired', 'overallStatus', 'scanId', 'images', 'isOwner', 'confirmations']) {
     assert.deepEqual(get[key], post[key]);
   }
   assert.equal(calls, options.reply ? 1 : 0);

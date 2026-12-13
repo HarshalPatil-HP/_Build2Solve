@@ -15,6 +15,8 @@ envelope (`{ statusCode, data, message, success }`). `data` should contain:
   "unreadable": false,
   "overallStatus": "compliant | non-compliant | needs-review",
   "reviewRequired": false,
+  "isOwner": true,
+  "confirmations": [],
   "images": [
     {
       "url": "https://...",
@@ -83,6 +85,16 @@ set contract `status` to `needs-review` and preserve `ruleStatus` (null without
 an engine row). Top-level `reviewRequired` flags any advisory review separately
 from `overallStatus`. Older records infer source from existing declaration values
 and default suggestion/evidence to null and advisory review to false.
+
+## Record-only confirmation
+
+Authenticated `POST /api/scans/:id/confirm` accepts only `{"fieldName":"netQuantity"}`
+or another declaration name. Only the scan owner may acknowledge a stored
+suggestion with a quote. Repeats preserve the first entry. HTTP 200 returns
+the detail response. Both scan POST endpoints and GET by ID include `isOwner`
+and `confirmations[]` with fieldName, confirmedBy, confirmedAt, value and quote.
+Older scans default to an empty list. Confirmation leaves every original
+reading, ruleStatus, status, reviewRequired and overallStatus unchanged.
 
 ## Current-to-contract mapping
 

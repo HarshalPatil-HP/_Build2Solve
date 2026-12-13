@@ -1,5 +1,7 @@
 ## Done and verified
 
+- Backend `node scripts/verifyConfirm.js` (mocked) checked owner-only, record-only confirmation, repeat requests and unchanged engine evidence. No rule replay.
+
 - Student Gits test on the checkbox version showed three Gemini suggestions, including 100g. OCR alone missed the quantity.
 - Frontend `node scripts/verifyScanRendering.mjs` and Backend `node scripts/verifyReports.js` check “Confirmed by 2 readers” for passing OCR/Gemini matches in Result, PDF and DOCX. The scan button requests AI on submit. The API defaults to OCR alone without explicit useAi.
 

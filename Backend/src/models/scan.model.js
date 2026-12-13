@@ -37,6 +37,14 @@ const scanSchema = new mongoose.Schema({
   contractImages: { type: [mongoose.Schema.Types.Mixed], default: undefined },
   contractFields: { type: [mongoose.Schema.Types.Mixed], default: undefined },
   reviewRequired: { type: Boolean, default: false },
+  confirmations: [{
+    _id: false,
+    fieldName: { type: String, required: true },
+    confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
+    confirmedAt: { type: Date, required: true },
+    value: { type: String, required: true },
+    quote: { type: String, required: true },
+  }],
   ocrRawText: {
     type: String,
     default: '',
