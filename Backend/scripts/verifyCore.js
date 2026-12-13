@@ -109,6 +109,7 @@ async function verifyExtraction() {
     assert.equal((await evaluate(contact)).fields.find(f => f.fieldName === 'consumerCare').status, 'pass');
     assert.equal((await extract('UNRELATED person@example.com 1800 22 4020')).fields.consumerCare, null);
     console.log('Consumer care passed: anchored spaced phone and email detected; unrelated contacts ignored');
+    assert.equal((await extract('ORCALLUSAT1800224020')).fields.consumerCare, '1800224020');
     const legacy = await extract('NET WT 100g');
     legacy.fields.netQuantity = '0g';
     legacy.fieldConfidence.netQuantity = 99;
