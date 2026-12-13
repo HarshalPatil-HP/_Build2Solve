@@ -9,11 +9,11 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const { default: Page } = await server.ssrLoadModule('/src/pages/scan/ScanPage.jsx');
   const page = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Page)));
-  const consent = page.match(/<input[^>]*name="useAi"[^>]*>/)?.[0];
-  assert.match(consent, /type="checkbox"/);
-  assert.doesNotMatch(consent, /checked/);
-  assert(page.includes('Images are processed by Google Gemini; do not upload personal or confidential photos.'));
-  console.log('PASS: optional Gemini checkbox starts unchecked with privacy notice');
+  assert.doesNotMatch(page, /name="useAi"/);
+  assert.match(page, /Scan with Gemini and OCR/);
+  assert.match(page, /Scanning sends all label photos to Google Gemini/);
+  assert.match(page, /Do not upload personal or confidential photos/);
+  console.log('PASS: Gemini scan button and privacy notice without separate checkbox');
   const { default: Row } = await server.ssrLoadModule('/src/components/scan/FieldStatusRow.jsx');
   const { default: Font } = await server.ssrLoadModule('/src/components/scan/FontCalibratorBox.jsx');
   for (const status of [undefined, null, '', 'unknown', 'exempt']) {
@@ -45,9 +45,18 @@ try {
     assert.match(html, /NET WT 949g/);
     assert.match(html, /Panel 2/);
     assert.match(html, /AI review required/);
+    assert.doesNotMatch(html, /Confirmed by 2 readers/);
+    assert.match(html, value ? /Gemini and OCR disagree/ : /Only Gemini read this value/);
     assert.doesNotMatch(html, /Automated checks passed|bg-status-compliant|>pass</);
     if (value) assert.match(html, /94g/);
   }
+  const agreed = { fieldName: 'netQuantity', value: '100g', source: 'both', status: 'pass', ruleStatus: 'pass' };
+  assert.match(render({ fields: [agreed] }), /Confirmed by 2 readers/);
+  for (const change of [{ source: 'tesseract' }, { ruleStatus: 'fail' }, { reviewRequired: true }, { status: 'needs-review' }]) {
+    assert.doesNotMatch(render({ fields: [{ ...agreed, ...change }] }), /Confirmed by 2 readers/);
+  }
+  assert.match(render({ fields: [{ fieldName: 'manufacturer', ruleStatus: 'exempt', aiSuggestion: 'Example' }] }), />Exempt</);
+  console.log('PASS: only matching passing values show Confirmed by 2 readers; exemptions remain visible');
   assert.doesNotMatch(render({ reviewRequired: true }), /Automated checks passed/);
   assert.match(render({ reviewRequired: true, overallStatus: 'non-compliant' }), /Non-Compliance Flagged/);
   assert.match(render({}), /Automated checks passed/);

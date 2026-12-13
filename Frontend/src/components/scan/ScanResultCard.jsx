@@ -172,6 +172,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
                   ruleRef={field.ruleRef} status={field.status} ruleStatus={field.ruleStatus}
                   extractedValue={field.value == null ? null : String(field.value)}
                   reviewRequired={field.reviewRequired} aiSuggestion={field.aiSuggestion}
+                  source={field.source}
                   evidence={field.evidence}
                   reason={field.reason} />
               ))}

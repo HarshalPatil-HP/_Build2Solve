@@ -22,6 +22,8 @@ function content(scan, violations) {
   const fields = scan.analysis?.fields || [];
   // Keep advisory quotes separate from engine counts and violations.
   const pending = (scan.contractFields || []).filter(f => f.reviewRequired || f.aiSuggestion);
+  const agreed = (scan.contractFields || []).filter(f => f.source === 'both' && f.value &&
+    f.status === 'pass' && f.ruleStatus === 'pass' && !f.reviewRequired && !f.aiSuggestion);
   const suggestions = pending.map(f => {
     const name = label(f.fieldName);
     if (!f.aiSuggestion) return name + ' — AI review required';
@@ -34,7 +36,8 @@ function content(scan, violations) {
   const rows = fields.map(field => [
     label(field.fieldName), field.value == null || field.value === '' ? (field.fieldName === 'fontSize' ? 'Measurement unavailable' : 'Not detected') : String(field.value),
     status(field), field.ruleRef || field.ruleReference || 'Unavailable',
-    [field.reason, (field.estimated || scan.analysis?.estimatedValues?.includes(field.fieldName)) ?
+    [status(field) === 'pass' && agreed.some(f => f.fieldName === field.fieldName && f.value === field.value)
+      ? 'Confirmed by 2 readers' : '', field.reason, (field.estimated || scan.analysis?.estimatedValues?.includes(field.fieldName)) ?
       'Estimated. Physical dimensions are required for precise measurement.' : ''].filter(Boolean).join(' '),
   ]);
   const declaration = field => /Rule 6(?:\b|\()/i.test(field.ruleRef || field.ruleReference || '');

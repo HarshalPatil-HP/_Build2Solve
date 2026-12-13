@@ -21,9 +21,14 @@ async function main() {
     ], exemptionsApplied: ['Rule 6(a) — Mock exemption'], estimatedValues: ['fontSize'] },
   };
   let fetches = 0;
-  for (const name of ['exemptions', 'unavailable-font', 'failing-image', 'suggestion-only', 'disagreement']) {
+  for (const name of ['exemptions', 'unavailable-font', 'failing-image', 'suggestion-only', 'disagreement', 'agreement']) {
     const scan = { ...base, imageUrls: name === 'failing-image' ? ['https://example.invalid/image.png'] : [] };
     const advice = name === 'suggestion-only' || name === 'disagreement';
+    if (name === 'agreement') {
+      const qty = { fieldName: 'netQuantity', value: '94g', status: 'pass', ruleStatus: 'pass', ruleReference: 'Rule 6(c)' };
+      scan.analysis = { ...base.analysis, fields: [...base.analysis.fields, qty] };
+      scan.contractFields = [{ ...qty, source: 'both', reviewRequired: false }];
+    }
     if (advice) {
       scan.reviewRequired = true;
       const value = name === 'disagreement' ? 'Rs 75' : null;
@@ -58,6 +63,7 @@ async function main() {
       assert(text.includes('Not detected'));
       assert(text.includes('Estimated'));
       const unwrapped = text.replace(/\s+/g, ' ');
+      assert.equal(unwrapped.includes('Confirmed by 2 readers'), name === 'agreement');
       assert.equal(unwrapped.includes('AI review required'), advice);
       assert.equal(unwrapped.includes('AI suggestion, verify'), advice);
       if (advice) {

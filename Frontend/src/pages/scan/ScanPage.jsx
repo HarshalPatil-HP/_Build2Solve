@@ -18,7 +18,6 @@ export default function ScanPage() {
     packageWidthCm: '',
     packageHeightCm: '',
     isImported: false,
-    useAi: false,
   });
 
   const navigate = useNavigate();
@@ -54,7 +53,7 @@ export default function ScanPage() {
       if (metadata.packageWidthCm) formData.append('packageWidthCm', metadata.packageWidthCm);
       if (metadata.packageHeightCm) formData.append('packageHeightCm', metadata.packageHeightCm);
       formData.append('isImported', metadata.isImported ? 'true' : 'false');
-      formData.append('useAi', String(metadata.useAi));
+      formData.append('useAi', 'true');
 
       const response = await scanService.createScan(formData);
       const scan = response.data || response;
@@ -199,25 +198,20 @@ export default function ScanPage() {
           </div>
         </div>
 
-        <label className="flex items-start gap-3 rounded-xl border border-border bg-surface p-4 cursor-pointer">
-          <input type="checkbox" name="useAi" checked={metadata.useAi}
-            onChange={handleMetadataChange} className="mt-1 h-4 w-4 shrink-0 accent-primary" />
-          <span className="text-sm text-text-primary">
-            <strong>Get an AI second opinion for this scan (optional)</strong>
-            <span className="block mt-1 text-text-secondary">
-              Images are processed by Google Gemini; do not upload personal or confidential photos.
-            </span>
-          </span>
-        </label>
+        <p id="gemini-notice" className="text-sm text-text-secondary">
+          Scanning sends all label photos to Google Gemini for a second reading.
+          Do not upload personal or confidential photos. If Gemini is unavailable, OCR runs alone.
+        </p>
 
         {/* Submit Action */}
         <button
           type="submit"
+          aria-describedby="gemini-notice"
           disabled={images.length === 0}
           className="w-full flex items-center justify-center gap-2 rounded-xl bg-primary py-3.5 text-base font-bold text-white shadow-md hover:bg-primary-light disabled:opacity-40 disabled:cursor-not-allowed transition-all"
         >
           <Sparkles className="h-5 w-5 text-accent-saffron" />
-          <span>Scan & Run Statutory Compliance Verification ({images.length} Panels)</span>
+          <span>Scan with Gemini and OCR ({images.length} panels)</span>
         </button>
       </form>
     </div>

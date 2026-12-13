@@ -3,9 +3,11 @@ import { CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import { fieldDisplayStatus } from '../../services/scanAdapter';
 
 export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedValue, reason, isEstimated,
-  reviewRequired, aiSuggestion, evidence }) {
+  reviewRequired, aiSuggestion, evidence, source, status }) {
+  const matched = source === 'both' && ruleStatus === 'pass' && status === 'pass' &&
+    extractedValue && !reviewRequired && !aiSuggestion;
   const getStatusBadge = () => {
-    switch (reviewRequired ? 'needs-review' : fieldDisplayStatus(ruleStatus)) {
+    switch (reviewRequired && !['exempt', 'fail'].includes(ruleStatus) ? 'needs-review' : fieldDisplayStatus(ruleStatus)) {
       case 'exempt':
         return {
           bg: 'bg-slate-50 text-slate-700 border-slate-200',
@@ -53,22 +55,25 @@ export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedVa
           )}
         </div>
 
-        <p className="text-xs font-mono text-text-secondary break-words">
-          <span className="font-sans text-[11px] text-text-secondary/70">Extracted: </span>
+        {(!aiSuggestion || extractedValue) && <p className="text-xs font-mono text-text-secondary break-words">
+          <span className="font-sans text-[11px] text-text-secondary/70">{aiSuggestion ? 'OCR reading: ' : 'Extracted: '}</span>
           {extractedValue ? `"${extractedValue}"` : <span className="italic text-text-secondary/50">Not detected</span>}
-        </p>
+        </p>}
+        {matched && <p className="text-xs font-semibold text-status-compliant">
+          Confirmed by 2 readers · Gemini and OCR agree on this value
+        </p>}
 
-        {reason && (
+        {reason && (!aiSuggestion || extractedValue || ruleStatus !== 'needs-review') && (
           <p className="text-xs text-text-secondary/90 leading-normal">
             {reason}
           </p>
         )}
         {reviewRequired && (
           <div className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950 break-words">
-            {ruleStatus && <p className="mb-1">Rule result: {ruleStatus}</p>}
             {aiSuggestion ? <>
               <span className="inline-block rounded bg-amber-200 px-2 py-1 font-semibold">AI suggestion, verify</span>
               <p className="my-1 text-sm font-semibold">{aiSuggestion}</p>
+              <p>{extractedValue ? 'Gemini and OCR disagree. Check the photo.' : 'Only Gemini read this value. Check the photo.'}</p>
               {evidence?.quote && <blockquote className="whitespace-pre-wrap">
                 {Number.isInteger(evidence.imageIndex) && <span>Panel {evidence.imageIndex + 1} · </span>}
                 “{evidence.quote}”
@@ -93,6 +98,7 @@ FieldStatusRow.propTypes = {
   ruleRef: PropTypes.string,
   status: PropTypes.string.isRequired,
   ruleStatus: PropTypes.string,
+  source: PropTypes.string,
   reviewRequired: PropTypes.bool,
   aiSuggestion: PropTypes.string,
   evidence: PropTypes.shape({ quote: PropTypes.string, imageIndex: PropTypes.number }),
