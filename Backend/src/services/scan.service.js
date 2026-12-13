@@ -4,6 +4,8 @@ const { ApiError, getImageDimensions } = require('../utils');
 const { getPagination, paginatedResponse } = require('../utils/pagination.util');
 const { runOcr } = require('./ocr.service');
 const { extractFields } = require('./extraction.service');
+const { extractGemini } = require('./geminiExtractor');
+const { FIELDS, compareField } = require('./fieldCompare');
 const { runRuleEngine } = require('./ruleEngine.service');
 const { updateRiskScore } = require('./riskScore.service');
 const reportService = require('./report.service');
@@ -37,6 +39,7 @@ const resolveMode = (role) => {
 const createScan = async (req) => {
   const started = Date.now();
   const timings = { ocrMs: [], cloudinaryMs: null, rulesAndSaveMs: null };
+  let aiController;
   try {
   const files = req.scanFiles || [];
   if (!files.length) throw new ApiError(400, 'At least one image is required (field: images)', 'VALIDATION_ERROR');
@@ -74,6 +77,13 @@ const createScan = async (req) => {
 
   const effectiveCategory = product?.category || category;
   const ocrResults = [];
+  let pendingAi;
+  const consent = req.body.useAi === true || req.body.useAi === 'true';
+  if (consent && process.env.GEMINI_API_KEY?.trim() && process.env.GEMINI_MODEL?.trim()) {
+    aiController = new AbortController();
+    const panels = files.map(file => ({ buffer: file.buffer, mimeType: file.mimetype }));
+    pendingAi = extractGemini(panels, { signal: aiController.signal });
+  }
   // OCR is intentionally sequential: four simultaneous Tesseract workers can
   // exhaust a small hosted instance and cause a scan request to crash.
   for (const [imageIndex, file] of files.entries()) {
@@ -98,6 +108,8 @@ const createScan = async (req) => {
   timings.cloudinaryMs = Date.now() - uploadStarted;
   const rawText = ocrResults.map((result, index) => `--- Image ${index + 1} ---\n${result.rawText}`).join('\n\n');
   const extracted = await extractFields(ocrResults, effectiveCategory);
+  const ai = await pendingAi;
+  aiController = undefined;
 
   // Includes rule queries and persistence; OCR and upload are measured separately.
   const persistenceStarted = Date.now();
@@ -122,11 +134,25 @@ const createScan = async (req) => {
   const contractImages = cloudResults.map((result, imageIndex) => ({
     url: result.secure_url, imageIndex, ...ocrResults[imageIndex].dimensions,
   }));
-  const contractFields = analysis.fields.map((field) => {
+  // Exempt scans can have only a summary row. Keep any extra suggestions
+  // in the contract, never in the engine analysis or violation list.
+  const rows = [...analysis.fields];
+  for (const suggestion of ai?.fields ?? []) {
+    if (suggestion.value && !rows.some(row => row.fieldName === suggestion.fieldName)) {
+      rows.push({ fieldName: suggestion.fieldName, value: extracted.fields[suggestion.fieldName] });
+    }
+  }
+  const contractFields = rows.map((field) => {
     const block = extracted.matchedBlocks[field.fieldName];
+    const ocr = { value: extracted.fields[field.fieldName], imageIndex: block?.imageIndex };
+    const suggestion = ai?.fields?.find(row => row.fieldName === field.fieldName);
+    const advisory = compareField(field.fieldName, ocr, suggestion, files.length);
+    const status = ['pass', 'fail'].includes(field.status) ? field.status : 'needs-review';
     return {
-      fieldName: field.fieldName, value: field.value ?? null, ruleStatus: field.status,
-      status: ['pass', 'fail'].includes(field.status) ? field.status : 'needs-review',
+      fieldName: field.fieldName, value: field.value ?? null, ruleStatus: field.status ?? null,
+      status: advisory.reviewRequired ? 'needs-review' : status,
+      source: advisory.source, aiSuggestion: advisory.aiSuggestion,
+      evidence: advisory.evidence, reviewRequired: advisory.reviewRequired,
       confidence: block ? extracted.fieldConfidence[field.fieldName] : null,
       box: block ? { x: block.x, y: block.y, width: block.width, height: block.height } : null,
       imageIndex: block?.imageIndex ?? null, ruleRef: field.ruleReference ?? null,
@@ -141,6 +167,7 @@ const createScan = async (req) => {
     imageUrls: cloudResults.map((result) => result.secure_url),
     contractImages,
     contractFields,
+    reviewRequired: contractFields.some(field => field.reviewRequired),
     ocrRawText: rawText,
     extractedFields: {
       manufacturer: extracted.fields.manufacturer,
@@ -200,6 +227,8 @@ const createScan = async (req) => {
 
   return { ...toContract(scan), scan, analysis, violations, product };
   } finally {
+    // Stop preparation or fetch if the OCR gate or another scan stage failed.
+    aiController?.abort();
     console.info('[scan timing]', JSON.stringify({ ...timings, totalMs: Date.now() - started }));
   }
 };
@@ -209,12 +238,15 @@ const toContract = (scan) => ({
   // Historical scans predate the gate, so readability cannot be asserted.
   unreadable: scan.contractImages ? false : null,
   overallStatus: scan.overallStatus,
+  reviewRequired: scan.reviewRequired ?? false,
   images: scan.contractImages || scan.imageUrls.map((url, imageIndex) => ({ url, imageIndex, width: null, height: null })),
   fields: (scan.contractFields || scan.analysis.fields.map((field) => ({
     fieldName: field.fieldName, value: field.value ?? null,
     status: ['pass', 'fail'].includes(field.status) ? field.status : 'needs-review',
     confidence: null, box: null, imageIndex: null, ruleRef: field.ruleReference ?? null,
   }))).map((field) => ({
+    source: FIELDS.includes(field.fieldName) && field.value ? 'tesseract' : null,
+    aiSuggestion: null, evidence: null, reviewRequired: false,
     ...field,
     // Recover original engine evidence for contracts saved before ruleStatus.
     ruleStatus: field.ruleStatus ?? scan.analysis.fields.find((row) => row.fieldName === field.fieldName)?.status ?? null,

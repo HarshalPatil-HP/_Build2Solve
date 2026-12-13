@@ -14,6 +14,7 @@ envelope (`{ statusCode, data, message, success }`). `data` should contain:
   "isLabel": null,
   "unreadable": false,
   "overallStatus": "compliant | non-compliant | needs-review",
+  "reviewRequired": false,
   "images": [
     {
       "url": "https://...",
@@ -26,6 +27,10 @@ envelope (`{ statusCode, data, message, success }`). `data` should contain:
     {
       "fieldName": "mrp",
       "value": "Rs 36.00",
+      "source": "tesseract",
+      "aiSuggestion": null,
+      "evidence": null,
+      "reviewRequired": false,
       "status": "pass | fail | needs-review",
       "ruleStatus": "pass | fail | needs-review | exempt | warning | requires-visual-verification",
       "confidence": 62.5,
@@ -51,6 +56,34 @@ The frontend displays exempt as Exempt with its reason; warning and
 requires-visual-verification remain needs-review. Unknown or absent ruleStatus
 must never display pass. The three-valued status is unchanged.
 
+## Optional second opinion (G2)
+
+POST accepts multipart `useAi` (boolean, default false). With explicit consent,
+`GEMINI_API_KEY` and `GEMINI_MODEL`, one request sends all indexed panels
+to Google Gemini in parallel with OCR. A photo may already have been sent
+when the OCR gate rejects it. Rejection cancels outstanding work.
+`GEMINI_TIMEOUT_MS` defaults to 20000 including preparation. `GEMINI_MAX_EDGE`
+defaults to 1600 pixels (0 keeps original bytes). No retries. Missing configuration,
+timeout or provider failure leaves the OCR flow unchanged.
+
+POST and GET return the same advisory fields. Only Tesseract feeds the engine.
+
+| Evidence | source | aiSuggestion | reviewRequired |
+|---|---|---|---|
+| No declaration evidence or derived check | null | null | false |
+| OCR alone | tesseract | null | false |
+| Same panel and equivalent values | both | null | false |
+| Different values or panels | tesseract | alternative | true |
+| Gemini alone | gemini | suggested value | true |
+
+`evidence` is null or `{quote, imageIndex}` with the model's verbatim quote and
+zero-based panel. A quote is unverified. A suggestion never replaces `value`,
+creates a measurement or changes the saved engine analysis. Pending suggestions
+set contract `status` to `needs-review` and preserve `ruleStatus` (null without
+an engine row). Top-level `reviewRequired` flags any advisory review separately
+from `overallStatus`. Older records infer source from existing declaration values
+and default suggestion/evidence to null and advisory review to false.
+
 ## Current-to-contract mapping
 
 | Contract field | Current backend source | Mapping / compatibility note |
@@ -62,7 +95,7 @@ must never display pass. The three-valued status is unchanged.
 | `images[]` | `scan.imageUrls` | Map each URL to `{url, imageIndex, width, height}`. Keep `imageUrls`. |
 | `fields[].fieldName` | `scan.analysis.fields[].fieldName` | Copy unchanged. |
 | `fields[].value` | `scan.analysis.fields[].value` | Copy unchanged; may be null. |
-| `fields[].status` | `scan.analysis.fields[].status` | Copy unchanged; allowed contract values only. |
+| `fields[].status` | `scan.analysis.fields[].status` | Keep pass/fail unless advisory review is pending. Otherwise needs-review. |
 | `fields[].confidence` | `extracted.fieldConfidence[fieldName]` | Add at response construction; Rule Engine does not currently attach it to each result. |
 | `fields[].box` | `extracted.matchedBlocks[fieldName]` | Map word box to `{x,y,width,height}` or null. |
 | `fields[].imageIndex` | matched block `imageIndex` | Use matched block index; null if no box. |

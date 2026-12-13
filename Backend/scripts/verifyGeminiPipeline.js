@@ -1,0 +1,167 @@
+// Standalone process. Replace all external services before loading the scan service.
+const assert = require('node:assert/strict');
+const { ObjectId } = require('mongoose').Types;
+const Scan = require('../src/models/scan.model');
+const { scanSchema } = require('../src/validators/resource.validator');
+const { FIELDS } = require('../src/services/fieldCompare');
+const { extractGemini } = require('../src/services/geminiExtractor');
+
+function mock(path, exports) {
+  const id = require.resolve(path);
+  require.cache[id] = { id, loaded: true, exports };
+}
+
+const user = { role: 'user', userId: new ObjectId().toString() };
+const productId = new ObjectId();
+let stored, input, calls, uploads, signal, scenario;
+global.fetch = () => { throw Error('Network disabled'); };
+// Mock timings are not measurements of real OCR or provider performance.
+console.info = () => {};
+mock('../src/models', {
+  Scan: {
+    async create(data) {
+      const doc = new Scan(data);
+      await doc.validate();
+      stored = doc.toObject();
+      return doc;
+    },
+    findById: () => ({ populate: () => Scan.hydrate(stored) }),
+  },
+  Product: { create: () => ({ _id: productId, scanCount: 0, save() {} }) },
+  Violation: { find: () => [] },
+});
+mock('../src/config/cloudinary', { uploadImage() { uploads++; return { secure_url: null }; } });
+mock('../src/services/report.service', {});
+mock('../src/services/riskScore.service', {});
+mock('../src/utils', {
+  getImageDimensions: () => ({ width: 100, height: 100 }),
+  ApiError: class extends Error {
+    constructor(statusCode, message, code) { super(message); Object.assign(this, { statusCode, code }); }
+  },
+});
+mock('../src/services/ocr.service', { runOcr() {
+  if (scenario.started) assert.equal(calls, 1);
+  return scenario.blank ? { rawText: '', blocks: [] } :
+    { rawText: 'label '.repeat(20), blocks: Array(20).fill({}) };
+} });
+mock('../src/services/extraction.service', { extractFields() {
+  return {
+    fields: { netQuantity: '94g', mrp: null },
+    matchedBlocks: { netQuantity: { imageIndex: 0, x: 1, y: 2, width: 3, height: 4 } },
+    fieldConfidence: { netQuantity: 90 },
+  };
+} });
+mock('../src/services/ruleEngine.service', { runRuleEngine(args) {
+  input = structuredClone(args);
+  return { overallStatus: 'needs-review', exemptionsApplied: [], estimatedValues: [], fields: [
+    { fieldName: 'netQuantity', value: args.extracted.fields.netQuantity, status: 'pass' },
+    { fieldName: 'mrp', value: null, status: 'needs-review' },
+    { fieldName: 'fontSize', value: null, status: 'needs-review' },
+  ] };
+} });
+
+// Exercise the real prompt, deadline, parser and comparison with a fake transport.
+let panelLabels;
+mock('../src/services/geminiExtractor', { extractGemini: (panels, options) =>
+  extractGemini(panels, { ...options, client(args) {
+    calls++;
+    signal = args.signal;
+    panelLabels = args.parts.slice(1).filter(p => p.text).map(p => p.text);
+    return scenario.reply();
+  } }),
+});
+const { createScan, getScanById } = require('../src/services/scan.service');
+function answer(values, index = 0) {
+  return JSON.stringify({ fields: FIELDS.map(fieldName => ({
+    fieldName, value: values[fieldName] ?? null,
+    quote: values[fieldName] ? 'Label: ' + values[fieldName] : null,
+    imageIndex: values[fieldName] ? index : null,
+  })) });
+}
+
+async function run(options = {}) {
+  scenario = options;
+  calls = uploads = 0;
+  stored = signal = input = undefined;
+  // Synthetic process-local configuration only. No .env loading.
+  Object.assign(process.env, {
+    GEMINI_API_KEY: options.noKey ? '' : 'mock', GEMINI_MODEL: options.noModel ? '' : 'mock',
+    GEMINI_MAX_EDGE: '0', GEMINI_TIMEOUT_MS: '30',
+  });
+  const { error, value } = scanSchema.validate({ productName: 'Sample', category: 'other', useAi: options.useAi });
+  assert.ifError(error);
+  assert.equal(value.useAi, options.useAi === 'true');
+  const scanFiles = [0, 1].map(() => ({ buffer: Buffer.alloc(1), mimetype: 'image/png' }));
+  const post = await createScan({ user, body: value, scanFiles });
+  const get = await getScanById(user, post.scanId);
+  for (const key of ['fields', 'reviewRequired', 'overallStatus', 'scanId', 'images']) {
+    assert.deepEqual(get[key], post[key]);
+  }
+  assert.equal(calls, options.reply ? 1 : 0);
+  return { input, analysis: post.analysis, fields: post.fields, reviewRequired: post.reviewRequired,
+    overallStatus: post.overallStatus, violations: post.violations, extractedFields: stored.extractedFields };
+}
+
+async function main() {
+  const baseline = await run();
+  assert.deepEqual(baseline.input.extracted.fields, { netQuantity: '94g', mrp: null });
+  assert.deepEqual(baseline.fields.map(row => [row.value, row.status, row.source]), [
+    ['94g', 'pass', 'tesseract'], [null, 'needs-review', null], [null, 'needs-review', null],
+  ]);
+  assert.equal(baseline.reviewRequired, false);
+  const consent = { useAi: 'true', started: true };
+  for (const options of [{ useAi: 'false' }, { useAi: 'true', noKey: true }, { useAi: 'true', noModel: true }]) {
+    assert.deepEqual(await run(options), baseline);
+  }
+  assert.deepEqual(await run({ ...consent, reply: () => { throw Error(); } }), baseline);
+  console.log('PASS: no consent, missing key/model and provider failure match OCR fixture');
+
+  const agree = await run({ ...consent, reply: () => answer({ netQuantity: '0.094 kg' }) });
+  assert.deepEqual(panelLabels, ['Panel 0', 'Panel 1']);
+  assert.equal(agree.fields[0].source, 'both');
+  assert.equal(agree.reviewRequired, false);
+  const different = await run({ ...consent, reply: () => answer({ netQuantity: '949g', mrp: '85.00', manufacturer: 'Example' }) });
+  const [qty, mrp, font, extra] = different.fields;
+  assert.deepEqual([qty.value, qty.aiSuggestion, qty.status, qty.ruleStatus, qty.source],
+    ['94g', '949g', 'needs-review', 'pass', 'tesseract']);
+  assert.deepEqual([mrp.value, mrp.aiSuggestion, mrp.source, mrp.status, mrp.reviewRequired],
+    [null, '85.00', 'gemini', 'needs-review', true]);
+  assert.deepEqual(mrp.evidence, { quote: 'Label: 85.00', imageIndex: 0 });
+  assert.equal(extra.ruleStatus, null);
+  assert.deepEqual(font, baseline.fields[2]);
+  assert.equal(different.reviewRequired, true);
+  for (const key of ['input', 'analysis', 'overallStatus', 'violations', 'extractedFields']) {
+    assert.deepEqual(different[key], baseline[key]);
+  }
+  const other = await run({ ...consent, reply: () => answer({ netQuantity: '94g' }, 1) });
+  assert.equal(other.fields[0].reviewRequired, true);
+  console.log('PASS: one concurrent request, agreement, disagreement, panel mismatch, advisory-only MRP and POST/GET persistence');
+
+  let finish;
+  const slow = { ...consent, reply: () => new Promise(resolve => { finish = resolve; }) };
+  assert.deepEqual(await run(slow), baseline);
+  assert.equal(signal.aborted, true);
+  finish(answer({ mrp: '85.00' }));
+  await new Promise(resolve => setImmediate(resolve));
+  assert.deepEqual(stored.contractFields, baseline.fields);
+  await assert.rejects(run({ ...slow, blank: true }), { statusCode: 422, code: 'UNREADABLE_OR_NON_LABEL_IMAGE' });
+  assert.equal(signal.aborted, true);
+  assert.equal(uploads, 0);
+  assert.equal(stored, undefined);
+  console.log('PASS: timeout, late reply ignored, OCR rejection aborts before upload/save');
+
+  await run();
+  delete stored.contractFields;
+  delete stored.reviewRequired;
+  const legacy = await getScanById(user, stored._id);
+  assert.equal(legacy.reviewRequired, false);
+  assert.equal(legacy.fields[0].source, 'tesseract');
+  assert.equal(legacy.fields[0].ruleStatus, 'pass');
+  assert.equal(legacy.fields[1].source, null);
+  assert.equal(legacy.fields[1].aiSuggestion, null);
+  console.log('PASS: legacy row');
+}
+main().catch(error => {
+  console.error('Offline pipeline check failed', error.name, error.stack.match(/verifyGeminiPipeline\.js:\d+/)?.[0]);
+  process.exitCode = 1;
+});

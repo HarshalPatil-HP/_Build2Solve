@@ -36,6 +36,7 @@ const scanSchema = new mongoose.Schema({
   ],
   contractImages: { type: [mongoose.Schema.Types.Mixed], default: undefined },
   contractFields: { type: [mongoose.Schema.Types.Mixed], default: undefined },
+  reviewRequired: { type: Boolean, default: false },
   ocrRawText: {
     type: String,
     default: '',
