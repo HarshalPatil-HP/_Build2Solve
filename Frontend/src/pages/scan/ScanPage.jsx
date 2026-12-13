@@ -18,6 +18,7 @@ export default function ScanPage() {
     packageWidthCm: '',
     packageHeightCm: '',
     isImported: false,
+    useAi: false,
   });
 
   const navigate = useNavigate();
@@ -53,6 +54,7 @@ export default function ScanPage() {
       if (metadata.packageWidthCm) formData.append('packageWidthCm', metadata.packageWidthCm);
       if (metadata.packageHeightCm) formData.append('packageHeightCm', metadata.packageHeightCm);
       formData.append('isImported', metadata.isImported ? 'true' : 'false');
+      formData.append('useAi', String(metadata.useAi));
 
       const response = await scanService.createScan(formData);
       const scan = response.data || response;
@@ -196,6 +198,17 @@ export default function ScanPage() {
             )}
           </div>
         </div>
+
+        <label className="flex items-start gap-3 rounded-xl border border-border bg-surface p-4 cursor-pointer">
+          <input type="checkbox" name="useAi" checked={metadata.useAi}
+            onChange={handleMetadataChange} className="mt-1 h-4 w-4 shrink-0 accent-primary" />
+          <span className="text-sm text-text-primary">
+            <strong>Get an AI second opinion for this scan (optional)</strong>
+            <span className="block mt-1 text-text-secondary">
+              Images are processed by Google Gemini; do not upload personal or confidential photos.
+            </span>
+          </span>
+        </label>
 
         {/* Submit Action */}
         <button

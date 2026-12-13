@@ -16,18 +16,28 @@ export function adaptScanResponse(response) {
   const data = response?.data ?? response ?? {};
   const legacy = data.scan ?? data;
   const legacyFields = Array.isArray(legacy.analysis?.fields) ? legacy.analysis.fields : [];
-  const fields = Array.isArray(data.fields) ? data.fields : legacyFields;
+  const rows = Array.isArray(data.fields) ? data.fields : legacy.contractFields ?? legacyFields;
+  const fields = rows.map(field => {
+    const aiSuggestion = field.aiSuggestion || null;
+    const reviewRequired = field.reviewRequired === true || Boolean(aiSuggestion);
+    return {
+      ...field, value: field.value ?? null, aiSuggestion, reviewRequired,
+      evidence: field.evidence ?? null,
+      status: reviewRequired ? 'needs-review' : normalizeFieldStatus(field.status),
+      ruleStatus: field.ruleStatus ?? null,
+      ruleRef: field.ruleRef ?? field.ruleReference ?? null,
+      reason: field.reason ?? legacyFields.find(row => row.fieldName === field.fieldName)?.reason ?? null,
+    };
+  });
   return {
     scanId: data.scanId ?? legacy._id ?? legacy.id ?? null,
     overallStatus: normalizeOverallStatus(data.overallStatus ?? legacy.overallStatus),
     category: legacy.productId?.category ?? legacy.category ?? null,
     images: (Array.isArray(data.images) ? data.images : legacy.imageUrls ?? [])
       .map((image, imageIndex) => typeof image === 'string' ? { url: image, imageIndex } : image),
-    fields: fields.map(field => ({ ...field, value: field.value ?? null,
-      status: normalizeFieldStatus(field.status), ruleStatus: field.ruleStatus ?? null,
-      ruleRef: field.ruleRef ?? field.ruleReference ?? null,
-      reason: field.reason ?? legacyFields.find(row => row.fieldName === field.fieldName)?.reason ?? null,
-    })),
+    fields,
+    reviewRequired: data.reviewRequired === true || legacy.reviewRequired === true ||
+      fields.some(field => field.reviewRequired),
     estimatedValues: legacy.analysis?.estimatedValues ?? data.estimatedValues ?? [],
     supplementaryMetadata: legacy.supplementaryMetadata ?? data.supplementaryMetadata ?? {},
     violations: data.violations ?? [],

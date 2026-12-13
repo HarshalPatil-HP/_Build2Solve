@@ -2,9 +2,10 @@ import PropTypes from 'prop-types';
 import { CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import { fieldDisplayStatus } from '../../services/scanAdapter';
 
-export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedValue, reason, isEstimated }) {
+export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedValue, reason, isEstimated,
+  reviewRequired, aiSuggestion, evidence }) {
   const getStatusBadge = () => {
-    switch (fieldDisplayStatus(ruleStatus)) {
+    switch (reviewRequired ? 'needs-review' : fieldDisplayStatus(ruleStatus)) {
       case 'exempt':
         return {
           bg: 'bg-slate-50 text-slate-700 border-slate-200',
@@ -52,7 +53,7 @@ export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedVa
           )}
         </div>
 
-        <p className="text-xs font-mono text-text-secondary truncate">
+        <p className="text-xs font-mono text-text-secondary break-words">
           <span className="font-sans text-[11px] text-text-secondary/70">Extracted: </span>
           {extractedValue ? `"${extractedValue}"` : <span className="italic text-text-secondary/50">Not detected</span>}
         </p>
@@ -61,6 +62,19 @@ export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedVa
           <p className="text-xs text-text-secondary/90 leading-normal">
             {reason}
           </p>
+        )}
+        {reviewRequired && (
+          <div className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950 break-words">
+            {ruleStatus && <p className="mb-1">Rule result: {ruleStatus}</p>}
+            {aiSuggestion ? <>
+              <span className="inline-block rounded bg-amber-200 px-2 py-1 font-semibold">AI suggestion, verify</span>
+              <p className="my-1 text-sm font-semibold">{aiSuggestion}</p>
+              {evidence?.quote && <blockquote className="whitespace-pre-wrap">
+                {Number.isInteger(evidence.imageIndex) && <span>Panel {evidence.imageIndex + 1} · </span>}
+                “{evidence.quote}”
+              </blockquote>}
+            </> : 'AI review required'}
+          </div>
         )}
       </div>
 
@@ -79,6 +93,9 @@ FieldStatusRow.propTypes = {
   ruleRef: PropTypes.string,
   status: PropTypes.string.isRequired,
   ruleStatus: PropTypes.string,
+  reviewRequired: PropTypes.bool,
+  aiSuggestion: PropTypes.string,
+  evidence: PropTypes.shape({ quote: PropTypes.string, imageIndex: PropTypes.number }),
   extractedValue: PropTypes.string,
   reason: PropTypes.string,
   isEstimated: PropTypes.bool,

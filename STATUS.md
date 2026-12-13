@@ -1,5 +1,7 @@
 ## Done and verified
 
+- G3 offline on `task/gemini-integration`: Frontend `node scripts/verifyScanAdapter.mjs` and `node scripts/verifyScanRendering.mjs` checked consent, quoted suggestions and review banners. Backend `node scripts/verifyReports.js` checked mocked PDF/DOCX advice and disagreements.
+
 - G2 backend on `task/gemini-integration`: `node scripts/verifyGeminiPipeline.js` (Backend, mocked) checked opt-in, OCR fallback, advisory evidence, aborts, POST/GET service results and legacy records.
 
 - `task/extraction-report-fix` has Auth, Scan, Result, History and Admin. See `Frontend/src/routes/AppRouter.jsx`. The three-screen demo lives on `demo/auth-scan`.
@@ -30,7 +32,7 @@ Commands below are recorded verification from the implementation commits.
 ## Not yet done
 
 - Student verification on this branch is pending. Authenticated user and admin flows, live PDF opening and Word rendering after the font change remain UNTESTED on this revision.
-- G3 consent UI, Result and report presentation are pending. Current UI scans still use Tesseract alone. Live Gemini integration quality and latency are UNTESTED.
+- G3 browser checks, live opt-in, Gemini quality, persistence and latency are UNTESTED. Gemini is optional and off by default.
 - GitHub final-line promotion is pending approval.
 
 ## Next steps

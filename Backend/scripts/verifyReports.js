@@ -21,8 +21,17 @@ async function main() {
     ], exemptionsApplied: ['Rule 6(a) — Mock exemption'], estimatedValues: ['fontSize'] },
   };
   let fetches = 0;
-  for (const name of ['exemptions', 'unavailable-font', 'failing-image']) {
+  for (const name of ['exemptions', 'unavailable-font', 'failing-image', 'suggestion-only', 'disagreement']) {
     const scan = { ...base, imageUrls: name === 'failing-image' ? ['https://example.invalid/image.png'] : [] };
+    const advice = name === 'suggestion-only' || name === 'disagreement';
+    if (advice) {
+      scan.reviewRequired = true;
+      const value = name === 'disagreement' ? 'Rs 75' : null;
+      scan.contractFields = [{ fieldName: 'mrp', value, reviewRequired: true,
+        aiSuggestion: '85.00', evidence: { quote: 'MRP Rs 85.00', imageIndex: 1 } }];
+      if (value) scan.analysis = { ...base.analysis, fields: base.analysis.fields.map(row =>
+        row.fieldName === 'mrp' ? { ...row, value, status: 'pass', reason: 'Detected' } : row) };
+    }
     const options = { fetchImage: async () => { fetches++; throw new Error('Mock fetch failure'); } };
     const pdf = path.join(folder, name + '.pdf');
     const docx = path.join(folder, name + '.docx');
@@ -49,6 +58,15 @@ async function main() {
       assert(text.includes('Not detected'));
       assert(text.includes('Estimated'));
       const unwrapped = text.replace(/\s+/g, ' ');
+      assert.equal(unwrapped.includes('AI review required'), advice);
+      assert.equal(unwrapped.includes('AI suggestion, verify'), advice);
+      if (advice) {
+        assert(unwrapped.includes('AI suggestion, verify: 85.00'));
+        assert(unwrapped.includes('Panel 2'));
+        assert(unwrapped.includes('MRP Rs 85.00'));
+        assert(unwrapped.includes('No recorded violations'));
+        if (name === 'disagreement') assert(unwrapped.includes('Rs 75'));
+      }
       assert(unwrapped.includes('Manufacturer / packer'));
       assert(unwrapped.includes('Numeral height (Rule 7)'));
       assert(text.includes('customField'));

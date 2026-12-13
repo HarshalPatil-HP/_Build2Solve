@@ -18,6 +18,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
   const {
     scanId,
     overallStatus,
+    reviewRequired,
     category,
     images = [],
     fields = [],
@@ -29,7 +30,8 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
   const fontField = getScanField(fields, 'fontSize');
 
   const getStatusBanner = () => {
-    switch (overallStatus) {
+    // Keep confirmed violations visible even when another field needs review.
+    switch (reviewRequired && overallStatus === 'compliant' ? 'needs-review' : overallStatus) {
       case 'compliant':
       case 'pass':
         return {
@@ -71,6 +73,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
           <div>
             <h2 className="text-xl font-extrabold">{banner.title}</h2>
             <p className="text-xs text-white/90">{banner.subtitle}</p>
+            {reviewRequired && <p className="mt-1 text-sm font-semibold">AI review required. Check suggestions against the original photo.</p>}
           </div>
         </div>
 
@@ -168,6 +171,8 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
                 <FieldStatusRow key={field.fieldName + index} title={label(field.fieldName)}
                   ruleRef={field.ruleRef} status={field.status} ruleStatus={field.ruleStatus}
                   extractedValue={field.value == null ? null : String(field.value)}
+                  reviewRequired={field.reviewRequired} aiSuggestion={field.aiSuggestion}
+                  evidence={field.evidence}
                   reason={field.reason} />
               ))}
             </div>

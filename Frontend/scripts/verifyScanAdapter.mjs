@@ -31,3 +31,19 @@ for (const [ruleStatus, expected] of [
   assert.equal(field.reason, 'Engine reason');
 }
 console.log('PASS: exempt, warning, visual verification and unknown ruleStatus preserve safe display and reason');
+assert.equal(scan.reviewRequired, false);
+assert.equal(scan.fields[0].aiSuggestion, null);
+for (const value of [null, '94g']) {
+  const evidence = { quote: 'NET WT 949g', imageIndex: 1 };
+  const result = adaptScanResponse({ overallStatus: 'compliant', fields: [{
+    fieldName: 'netQuantity', value, ruleStatus: value ? 'pass' : null,
+    status: 'pass', aiSuggestion: '949g', evidence,
+  }] });
+  assert.equal(result.reviewRequired, true);
+  assert.equal(result.overallStatus, 'compliant');
+  assert.equal(result.fields[0].value, value);
+  assert.equal(result.fields[0].status, 'needs-review');
+  assert.equal(result.fields[0].aiSuggestion, '949g');
+  assert.deepEqual(result.fields[0].evidence, evidence);
+}
+console.log('PASS: suggestion-only, disagreement and absent advice preserve OCR and engine verdict');

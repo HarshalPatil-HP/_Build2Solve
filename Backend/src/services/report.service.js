@@ -20,6 +20,15 @@ const HEADERS = ['Field', 'Extracted', 'Result', 'Rule', 'Remarks'];
 
 function content(scan, violations) {
   const fields = scan.analysis?.fields || [];
+  // Keep advisory quotes separate from engine counts and violations.
+  const pending = (scan.contractFields || []).filter(f => f.reviewRequired || f.aiSuggestion);
+  const suggestions = pending.map(f => {
+    const name = label(f.fieldName);
+    if (!f.aiSuggestion) return name + ' — AI review required';
+    const panel = Number.isInteger(f.evidence?.imageIndex) ? 'Panel ' + (f.evidence.imageIndex + 1) : 'Quote';
+    const quote = f.evidence?.quote ? ' — ' + panel + ' “' + f.evidence.quote + '”' : '';
+    return name + ' — AI suggestion, verify: ' + f.aiSuggestion + quote;
+  });
   const counts = { pass: 0, 'needs-review': 0, exempt: 0, fail: 0 };
   fields.forEach(field => { const key = status(field); counts[key in counts ? key : 'needs-review']++; });
   const rows = fields.map(field => [
@@ -37,12 +46,14 @@ function content(scan, violations) {
     product: [['Product', scan.productId?.name || 'Unavailable'], ['Category', scan.productId?.category || 'Unavailable'],
       ['Scan ID', String(scan._id || 'Unavailable')], ['Scan date', date(scan.createdAt)],
       ['Report date', new Date().toISOString()]],
-    summary: ['Overall status: ' + (scan.overallStatus || 'needs-review'),
+    summary: [
+      ...(scan.reviewRequired || pending.length ? ['AI review required. Check suggestions against the original photo.'] : []),
+      'Overall status: ' + (scan.overallStatus || 'needs-review'),
       Object.entries(counts).map(([key, count]) => key + ' ' + count).join(' / '),
       'Warning, unknown and visual-verification statuses count as needs-review.', NOTICE],
     declarations: rows.filter((_, i) => declaration(fields[i])),
     checks: rows.filter((_, i) => !declaration(fields[i])),
-    findings: fields.filter(review).map(f => label(f.fieldName) + ' — ' + (f.reason || 'Verification required')),
+    findings: [...suggestions, ...fields.filter(review).map(f => label(f.fieldName) + ' — ' + (f.reason || 'Verification required'))],
     violations: recorded.map(v => label(v.fieldName) + ' — ' + (v.reason || 'Stored violation')),
     exemptions: scan.analysis?.exemptionsApplied || [],
   };
