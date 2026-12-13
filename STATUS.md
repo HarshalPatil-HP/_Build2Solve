@@ -4,9 +4,6 @@
 
 - Result, PDF and DOCX share readable field labels. `node scripts/verifyFieldLabels.mjs` (Frontend) and `node scripts/verifyReports.js` (Backend) passed offline.
 
-- Added three team speaking notes for the first project discussion. Check headings with `rg "^## " docs/PROJECT_DISCUSSION.md`.
-- The student ran `node scripts/gemini-live-smoke.js`. Results are recorded in the project conversation.
-
 Commands below are recorded verification from the implementation commits.
 
 - Backend offline: `npm run test:core` passed extraction (including joined CALL US AT), Rule 26, font and placement cases. Missing declarations and poor readability alone no longer cause failure.
@@ -15,10 +12,13 @@ Commands below are recorded verification from the implementation commits.
 - Frontend: `npm run lint` exited 0 with warnings; `npm run build` built all five pages.
 - Frontend offline: `node scripts/verifyScanAdapter.mjs`, `node scripts/verifyScanRendering.mjs` and `node scripts/verifyReportDownload.mjs` passed result and report-request checks.
 - Frontend offline: `node scripts/verifyHistory.mjs`, `node scripts/verifyAdminDashboard.mjs` and `node scripts/verifyFiveScreenRoles.mjs` passed API-shape, state and access tests.
-- Student browser evidence (manual, earlier revisions): registration and a package scan reached Result. A blank image returned HTTP 422 with the readable-text message. The student downloaded and opened a DOCX and reported problems with PDF opening and DOCX glyphs.
+- On 28 Nov, the student's browser rehearsal passed 9 of 9 steps on an earlier revision. Signup and login worked. A scan showed readable labels and review reasons. PDF and DOCX files opened. History showed the scan. A blank image returned HTTP 422. `/xyz` showed “Page not found”. The admin dashboard opened for an admin and denied access to a normal user. Repeat all nine steps on this revision.
 
 ## Known limits
 
+- Signup fails on `127.0.0.1`. Use `http://localhost:3000`.
+- Atlas contains test scans and one older scan incorrectly marked compliant.
+- OCR misses the consumer care details in `test1.jpg`. Generic names often go undetected.
 - OCR missed the printed 94g and read 949g in the recorded offline sample. Untrusted quantity and font evidence require review.
 - Rule 7 uses estimated scale; isLabel is unknown. The gate rejects unreadable text and can accept unrelated images with text.
 - History search and status filter apply to the current page. The API supports JPEG and PNG, not WebP.
