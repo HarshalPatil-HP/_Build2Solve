@@ -10,13 +10,14 @@ import fieldLabels from '../../shared/scanFieldLabels.json';
 
 const label = name => Object.hasOwn(fieldLabels, name) ? fieldLabels[name] : name;
 
-export default function ScanResultCard({ scanData, role, onFileComplaint, onLockCase }) {
+export default function ScanResultCard({ scanData, role, onFileComplaint, onLockCase, onConfirm, confirming }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
 
   if (!scanData) return null;
 
   const {
     scanId,
+    isOwner,
     overallStatus,
     reviewRequired,
     category,
@@ -173,6 +174,8 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
                   extractedValue={field.value == null ? null : String(field.value)}
                   reviewRequired={field.reviewRequired} aiSuggestion={field.aiSuggestion}
                   source={field.source}
+                  isOwner={isOwner} confirmed={field.confirmed} confirming={confirming}
+                  onConfirm={onConfirm ? () => onConfirm(field.fieldName) : undefined}
                   evidence={field.evidence}
                   reason={field.reason} />
               ))}
@@ -234,6 +237,8 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
 }
 
 ScanResultCard.propTypes = {
+  onConfirm: PropTypes.func,
+  confirming: PropTypes.bool,
   scanData: PropTypes.object.isRequired,
   role: PropTypes.string,
   onFileComplaint: PropTypes.func,

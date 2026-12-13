@@ -35,7 +35,7 @@ try {
   console.log('PASS: rendered unknown statuses need review; missing font stays unavailable; real measurements render');
   const { default: Card } = await server.ssrLoadModule('/src/components/scan/ScanResultCard.jsx');
   const render = data => renderToStaticMarkup(createElement(Card, {
-    role: 'user', scanData: { overallStatus: 'compliant', ...data },
+    role: 'user', onConfirm: () => {}, scanData: { overallStatus: 'compliant', ...data },
   }));
   for (const value of [null, '94g']) {
     const html = render({ fields: [{ fieldName: 'netQuantity', value, ruleStatus: value ? 'pass' : null,
@@ -62,6 +62,20 @@ try {
   assert.match(render({}), /Automated checks passed/);
   assert.doesNotMatch(render({}), /AI suggestion, verify|AI review required/);
   console.log('PASS: Result shows quoted advice, suppresses green while pending and retains violations');
+  const suggestion = { fieldName: 'netQuantity', aiSuggestion: '100g', evidence: { quote: 'NET WT 100g' },
+    ruleStatus: 'needs-review', status: 'needs-review', reviewRequired: true };
+  const owner = { isOwner: true, fields: [suggestion] };
+  assert.match(render(owner), />Confirm</);
+  assert.doesNotMatch(render({ ...owner, isOwner: false }), />Confirm</);
+  assert.doesNotMatch(render({ ...owner, fields: [agreed] }), />Confirm</);
+  const recorded = { ...owner, confirmations: [{ fieldName: 'netQuantity', value: '100g', quote: 'NET WT 100g' }] };
+  const html = render(recorded);
+  assert.match(html, /Confirmed by you · not independently verified/);
+  assert.match(html, /NET WT 100g/);
+  assert.match(html, />needs-review</);
+  assert.doesNotMatch(html, />Confirm<|Automated checks passed|>pass</);
+  assert.match(render({ ...recorded, isOwner: false }), /Confirmed by scan owner · not independently verified/);
+  console.log('PASS: owner-only Confirm, acknowledgement and viewer wording preserve review');
 } finally {
   await server.close();
 }

@@ -21,7 +21,8 @@ async function main() {
     ], exemptionsApplied: ['Rule 6(a) — Mock exemption'], estimatedValues: ['fontSize'] },
   };
   let fetches = 0;
-  for (const name of ['exemptions', 'unavailable-font', 'failing-image', 'suggestion-only', 'disagreement', 'agreement']) {
+  for (const name of ['exemptions', 'unavailable-font', 'failing-image', 'suggestion-only', 'disagreement', 'agreement',
+    'confirmed-owner', 'confirmed-viewer']) {
     const scan = { ...base, imageUrls: name === 'failing-image' ? ['https://example.invalid/image.png'] : [] };
     const advice = name === 'suggestion-only' || name === 'disagreement';
     if (name === 'agreement') {
@@ -29,7 +30,9 @@ async function main() {
       scan.analysis = { ...base.analysis, fields: [...base.analysis.fields, qty] };
       scan.contractFields = [{ ...qty, source: 'both', reviewRequired: false }];
     }
-    if (advice) {
+    const confirmed = name.startsWith('confirmed-');
+    if (confirmed) scan.confirmations = [{ fieldName: 'mrp', value: '85.00', quote: 'MRP Rs 85.00', confirmedBy: 'owner' }];
+    if (advice || confirmed) {
       scan.reviewRequired = true;
       const value = name === 'disagreement' ? 'Rs 75' : null;
       scan.contractFields = [{ fieldName: 'mrp', value, reviewRequired: true,
@@ -38,6 +41,7 @@ async function main() {
         row.fieldName === 'mrp' ? { ...row, value, status: 'pass', reason: 'Detected' } : row) };
     }
     const options = { fetchImage: async () => { fetches++; throw new Error('Mock fetch failure'); } };
+    options.viewerId = name === 'confirmed-owner' ? 'owner' : 'viewer';
     const pdf = path.join(folder, name + '.pdf');
     const docx = path.join(folder, name + '.docx');
     fs.writeFileSync(pdf, await buildPdfBuffer(scan, [], options));
@@ -64,7 +68,10 @@ async function main() {
       assert(text.includes('Estimated'));
       const unwrapped = text.replace(/\s+/g, ' ');
       assert.equal(unwrapped.includes('Confirmed by 2 readers'), name === 'agreement');
-      assert.equal(unwrapped.includes('AI review required'), advice);
+      assert.equal(unwrapped.includes('AI review required'), advice || confirmed);
+      assert.equal(unwrapped.includes('Confirmed by you · not independently verified'), name === 'confirmed-owner');
+      assert.equal(unwrapped.includes('Confirmed by scan owner · not independently verified'), name === 'confirmed-viewer');
+      if (confirmed) assert(unwrapped.includes('MRP Rs 85.00'));
       assert.equal(unwrapped.includes('AI suggestion, verify'), advice);
       if (advice) {
         assert(unwrapped.includes('AI suggestion, verify: 85.00'));

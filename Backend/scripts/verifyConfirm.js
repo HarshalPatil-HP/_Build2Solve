@@ -1,7 +1,7 @@
 const assert = require('node:assert/strict');
 const { ObjectId } = require('mongoose').Types;
-const { Scan, Violation } = require('../src/models');
-const { confirmSuggestion, getScanById } = require('../src/services/scan.service');
+const { Scan, Violation, Report } = require('../src/models');
+const { confirmSuggestion, getScanById, getScanReport } = require('../src/services/scan.service');
 
 // Use the real schema with an in-memory document, never a database connection.
 async function main() {
@@ -59,6 +59,13 @@ async function main() {
   }
   assert.deepEqual({ ...saved, confirmations: [] }, original);
   console.log('PASS: owner records stored value and quote once; repeat and GET preserve timestamp, OCR, rules and verdict');
+  Report.findOne = filter => ({ sort: () => ({ filter }) });
+  for (const viewer of [owner, { ...other, role: 'inspector' }]) {
+    const { filter } = await getScanReport(viewer, id);
+    assert.equal(filter.generatedBy, viewer.userId);
+    assert.deepEqual(filter.generatedAt, { $gt: entry.confirmedAt });
+  }
+  console.log('PASS: report lookup excludes older exports and other viewers');
 }
 main().catch(error => {
   console.error('Confirmation test failed', error.name, error.stack.match(/verifyConfirm\.js:\d+/)?.[0]);

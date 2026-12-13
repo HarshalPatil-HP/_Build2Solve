@@ -18,7 +18,7 @@ const review = field => !['pass', 'exempt'].includes(status(field)) &&
   (status(field) !== 'fail' || field.value == null || field.value === '');
 const HEADERS = ['Field', 'Extracted', 'Result', 'Rule', 'Remarks'];
 
-function content(scan, violations) {
+function content(scan, violations, viewerId) {
   const fields = scan.analysis?.fields || [];
   // Keep advisory quotes separate from engine counts and violations.
   const pending = (scan.contractFields || []).filter(f => f.reviewRequired || f.aiSuggestion);
@@ -29,7 +29,11 @@ function content(scan, violations) {
     if (!f.aiSuggestion) return name + ' — AI review required';
     const panel = Number.isInteger(f.evidence?.imageIndex) ? 'Panel ' + (f.evidence.imageIndex + 1) : 'Quote';
     const quote = f.evidence?.quote ? ' — ' + panel + ' “' + f.evidence.quote + '”' : '';
-    return name + ' — AI suggestion, verify: ' + f.aiSuggestion + quote;
+    const entry = scan.confirmations?.find(c => c.fieldName === f.fieldName);
+    if (!entry) return name + ' — AI suggestion, verify: ' + f.aiSuggestion + quote;
+    const who = viewerId && String(viewerId) === String(entry.confirmedBy) ? 'you' : 'scan owner';
+    return name + ' — Confirmed by ' + who + ' · not independently verified: ' +
+      entry.value + ' — ' + panel + ' “' + entry.quote + '”';
   });
   const counts = { pass: 0, 'needs-review': 0, exempt: 0, fail: 0 };
   fields.forEach(field => { const key = status(field); counts[key in counts ? key : 'needs-review']++; });
@@ -78,8 +82,8 @@ async function evidence(scan, fetchImage) {
   }));
 }
 
-async function buildPdfBuffer(scan, violations, { fetchImage = fetch } = {}) {
-  const data = content(scan, violations);
+async function buildPdfBuffer(scan, violations, { fetchImage = fetch, viewerId } = {}) {
+  const data = content(scan, violations, viewerId);
   const images = await evidence(scan, fetchImage);
   const doc = new PDFDocument({ size: 'A4', margin: 51, bufferPages: true });
   const chunks = [];
@@ -163,8 +167,8 @@ function wordRuns(text, bold = false) {
     }));
 }
 
-async function buildDocxBuffer(scan, violations, { fetchImage = fetch } = {}) {
-  const data = content(scan, violations);
+async function buildDocxBuffer(scan, violations, { fetchImage = fetch, viewerId } = {}) {
+  const data = content(scan, violations, viewerId);
   const images = await evidence(scan, fetchImage);
   const children = [];
   const para = text => new Paragraph({ children: wordRuns(text), spacing: { after: 120 } });
@@ -214,15 +218,17 @@ async function buildDocxBuffer(scan, violations, { fetchImage = fetch } = {}) {
 }
 
 const generatePdf = async (scan, violations, generatedBy) => {
-  const buffer = await buildPdfBuffer(scan, violations);
+  const generatedAt = new Date();
+  const buffer = await buildPdfBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.pdf`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy });
+  return Report.create({ scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
 };
 const generateDocx = async (scan, violations, generatedBy) => {
-  const buffer = await buildDocxBuffer(scan, violations);
+  const generatedAt = new Date();
+  const buffer = await buildDocxBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.docx`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy });
+  return Report.create({ scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
 };
 module.exports = { generatePdf, generateDocx, buildPdfBuffer, buildDocxBuffer };

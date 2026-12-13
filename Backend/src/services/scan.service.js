@@ -332,7 +332,13 @@ const getScanReport = async (user, scanId, format = 'pdf') => {
   const { scan } = await getScanById(user, scanId);
   const violations = await Violation.find({ scanId: scan._id });
 
-  const existing = await Report.findOne({ scanId: scan._id, format }).sort({ generatedAt: -1 });
+  const filter = { scanId: scan._id, format };
+  if (scan.confirmations?.length) {
+    // Acknowledged reports have viewer-specific wording. Ignore older exports.
+    filter.generatedBy = user.userId;
+    filter.generatedAt = { $gt: scan.confirmations.at(-1).confirmedAt };
+  }
+  const existing = await Report.findOne(filter).sort({ generatedAt: -1 });
   if (existing) return existing;
 
   const report =

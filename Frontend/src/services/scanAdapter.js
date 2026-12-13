@@ -15,6 +15,7 @@ export function normalizeOverallStatus(status) {
 export function adaptScanResponse(response) {
   const data = response?.data ?? response ?? {};
   const legacy = data.scan ?? data;
+  const confirmations = data.confirmations ?? legacy.confirmations ?? [];
   const legacyFields = Array.isArray(legacy.analysis?.fields) ? legacy.analysis.fields : [];
   const rows = Array.isArray(data.fields) ? data.fields : legacy.contractFields ?? legacyFields;
   const fields = rows.map(field => {
@@ -22,6 +23,7 @@ export function adaptScanResponse(response) {
     const reviewRequired = field.reviewRequired === true || Boolean(aiSuggestion);
     return {
       ...field, value: field.value ?? null, aiSuggestion, reviewRequired,
+      confirmed: confirmations.some(entry => entry.fieldName === field.fieldName),
       evidence: field.evidence ?? null,
       status: reviewRequired ? 'needs-review' : normalizeFieldStatus(field.status),
       ruleStatus: field.ruleStatus ?? null,
@@ -31,6 +33,7 @@ export function adaptScanResponse(response) {
   });
   return {
     scanId: data.scanId ?? legacy._id ?? legacy.id ?? null,
+    isOwner: data.isOwner === true,
     overallStatus: normalizeOverallStatus(data.overallStatus ?? legacy.overallStatus),
     category: legacy.productId?.category ?? legacy.category ?? null,
     images: (Array.isArray(data.images) ? data.images : legacy.imageUrls ?? [])

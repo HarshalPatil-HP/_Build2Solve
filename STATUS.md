@@ -1,5 +1,7 @@
 ## Done and verified
 
+- Frontend `node scripts/verifyScanRendering.mjs` and `node scripts/verifyReportDownload.mjs` checked owner and viewer displays and the field-only request. Backend `node scripts/verifyReports.js` checked acknowledgement text in mocked PDF and DOCX files.
+
 - Backend `node scripts/verifyConfirm.js` (mocked) checked owner-only, record-only confirmation, repeat requests and unchanged engine evidence. No rule replay.
 
 - Student Gits test on the checkbox version showed three Gemini suggestions, including 100g. OCR alone missed the quantity.
@@ -37,7 +39,7 @@ Commands below are recorded verification from the implementation commits.
 ## Not yet done
 
 - Student verification on this branch is pending. Authenticated user and admin flows, live PDF opening and Word rendering after the font change remain UNTESTED on this revision.
-- The single-button scan flow, live agreement badge, persistence and latency are UNTESTED in the browser.
+- The single-button scan flow, live agreement badge, Confirm, persistence, updated downloads and latency are UNTESTED in the browser.
 - GitHub final-line promotion is pending approval.
 
 ## Next steps

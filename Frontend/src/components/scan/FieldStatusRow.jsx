@@ -3,7 +3,7 @@ import { CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import { fieldDisplayStatus } from '../../services/scanAdapter';
 
 export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedValue, reason, isEstimated,
-  reviewRequired, aiSuggestion, evidence, source, status }) {
+  reviewRequired, aiSuggestion, evidence, source, status, confirmed, isOwner, onConfirm, confirming }) {
   const matched = source === 'both' && ruleStatus === 'pass' && status === 'pass' &&
     extractedValue && !reviewRequired && !aiSuggestion;
   const getStatusBadge = () => {
@@ -71,13 +71,23 @@ export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedVa
         {reviewRequired && (
           <div className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950 break-words">
             {aiSuggestion ? <>
-              <span className="inline-block rounded bg-amber-200 px-2 py-1 font-semibold">AI suggestion, verify</span>
+              <span className="inline-block rounded bg-amber-200 px-2 py-1 font-semibold">
+                {confirmed ? (isOwner ? 'Confirmed by you · not independently verified'
+                  : 'Confirmed by scan owner · not independently verified') : 'AI suggestion, verify'}
+              </span>
               <p className="my-1 text-sm font-semibold">{aiSuggestion}</p>
               <p>{extractedValue ? 'Gemini and OCR disagree. Check the photo.' : 'Only Gemini read this value. Check the photo.'}</p>
               {evidence?.quote && <blockquote className="whitespace-pre-wrap">
                 {Number.isInteger(evidence.imageIndex) && <span>Panel {evidence.imageIndex + 1} · </span>}
                 “{evidence.quote}”
               </blockquote>}
+              {isOwner && !confirmed && evidence?.quote && onConfirm && (
+                <button type="button" disabled={confirming} onClick={onConfirm}
+                  aria-label={`Confirm ${title}`}
+                  className="mt-2 rounded-lg bg-primary px-3 py-2 font-semibold text-white disabled:opacity-50">
+                  Confirm
+                </button>
+              )}
             </> : 'AI review required'}
           </div>
         )}
@@ -94,6 +104,10 @@ export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedVa
 }
 
 FieldStatusRow.propTypes = {
+  confirmed: PropTypes.bool,
+  isOwner: PropTypes.bool,
+  confirming: PropTypes.bool,
+  onConfirm: PropTypes.func,
   title: PropTypes.string.isRequired,
   ruleRef: PropTypes.string,
   status: PropTypes.string.isRequired,

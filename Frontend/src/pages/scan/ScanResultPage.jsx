@@ -15,6 +15,23 @@ export default function ScanResultPage() {
   const [scan, setScan] = useState(location.state?.scan || null);
   const [loading, setLoading] = useState(!location.state?.scan);
   const [error, setError] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [confirmError, setConfirmError] = useState(null);
+
+  const confirm = async fieldName => {
+    setConfirming(true);
+    setConfirmError(null);
+    try {
+      const response = await scanService.confirmSuggestion(id, fieldName);
+      const updated = response.data ?? response;
+      // Replace the original upload snapshot so refresh retains the acknowledgement.
+      navigate(location.pathname, { replace: true, state: { scan: updated } });
+    } catch {
+      setConfirmError('Could not record confirmation. Please try again.');
+    } finally {
+      setConfirming(false);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -86,7 +103,10 @@ export default function ScanResultPage() {
         </span>
       </div>
 
+      {confirmError && <p role="alert" className="text-red-700">{confirmError}</p>}
       <ScanResultCard
+        onConfirm={confirm}
+        confirming={confirming}
         scanData={scan}
         role={role}
       />

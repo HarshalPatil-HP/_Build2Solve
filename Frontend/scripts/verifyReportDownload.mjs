@@ -18,4 +18,13 @@ try {
   await assert.rejects(scanService.getReportFile(undefined), /Valid scan ID/);
   assert.equal(requests, 1);
   console.log('PASS: report request includes auth, returns file URL, and blocks undefined IDs');
+  client.defaults.adapter = async config => {
+    assert.equal(config.method, 'post');
+    assert.equal(config.url, '/scans/0123456789abcdef01234567/confirm');
+    assert.deepEqual(JSON.parse(config.data), { fieldName: 'netQuantity' });
+    return { data: { data: { confirmations: [{ fieldName: 'netQuantity' }] } }, status: 200, headers: {}, config };
+  };
+  const reply = await scanService.confirmSuggestion('0123456789abcdef01234567', 'netQuantity');
+  assert.equal(reply.data.confirmations[0].fieldName, 'netQuantity');
+  console.log('PASS: confirmation POST sends field name only');
 } finally { await server.close(); }
