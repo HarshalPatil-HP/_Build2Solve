@@ -38,8 +38,10 @@ const resolveMode = (role) => {
 
 const createScan = async (req) => {
   const started = Date.now();
-  const timings = { ocrMs: [], cloudinaryMs: null, rulesAndSaveMs: null };
+  const timings = { ocrMs: [], cloudinaryMs: null, rulesAndSaveMs: null,
+    geminiStatus: 'skipped', geminiMs: null };
   let aiController;
+  let aiStarted;
   try {
   const files = req.scanFiles || [];
   if (!files.length) throw new ApiError(400, 'At least one image is required (field: images)', 'VALIDATION_ERROR');
@@ -79,10 +81,18 @@ const createScan = async (req) => {
   const ocrResults = [];
   let pendingAi;
   const consent = req.body.useAi === true || req.body.useAi === 'true';
-  if (consent && process.env.GEMINI_API_KEY?.trim() && process.env.GEMINI_MODEL?.trim()) {
+  if (consent && (!process.env.GEMINI_API_KEY?.trim() || !process.env.GEMINI_MODEL?.trim())) {
+    timings.geminiStatus = 'not-configured';
+  } else if (consent) {
     aiController = new AbortController();
+    aiStarted = performance.now();
     const panels = files.map(file => ({ buffer: file.buffer, mimeType: file.mimetype }));
-    pendingAi = extractGemini(panels, { signal: aiController.signal });
+    // Stop the clock when extraction settles, even if OCR is still running.
+    pendingAi = extractGemini(panels, { signal: aiController.signal }).then(result => {
+      timings.geminiMs = Math.round(performance.now() - aiStarted);
+      timings.geminiStatus = result.ok ? 'ok' : result.code === 'TIMEOUT' ? 'timeout' : 'error';
+      return result;
+    });
   }
   // OCR is intentionally sequential: four simultaneous Tesseract workers can
   // exhaust a small hosted instance and cause a scan request to crash.
@@ -229,6 +239,11 @@ const createScan = async (req) => {
   } finally {
     // Stop preparation or fetch if the OCR gate or another scan stage failed.
     aiController?.abort();
+    if (aiController && timings.geminiMs === null) {
+      // The scan stopped before Gemini settled. Do not wait for cancellation.
+      timings.geminiStatus = 'error';
+      timings.geminiMs = Math.round(performance.now() - aiStarted);
+    }
     console.info('[scan timing]', JSON.stringify({ ...timings, totalMs: Date.now() - started }));
   }
 };

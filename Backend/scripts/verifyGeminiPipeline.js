@@ -16,7 +16,15 @@ const productId = new ObjectId();
 let stored, input, calls, uploads, signal, scenario;
 global.fetch = () => { throw Error('Network disabled'); };
 // Mock timings are not measurements of real OCR or provider performance.
-console.info = () => {};
+let timing;
+console.info = (label, data) => {
+  if (label === '[scan timing]') timing = JSON.parse(data);
+};
+function checkTiming(expected) {
+  assert.equal(timing?.geminiStatus, expected);
+  if (['skipped', 'not-configured'].includes(expected)) assert.equal(timing.geminiMs, null);
+  else assert(Number.isInteger(timing.geminiMs) && timing.geminiMs >= 0);
+}
 mock('../src/models', {
   Scan: {
     async create(data) {
@@ -80,6 +88,7 @@ function answer(values, index = 0) {
 }
 
 async function run(options = {}) {
+  timing = undefined;
   scenario = options;
   calls = uploads = 0;
   stored = signal = input = undefined;
@@ -104,6 +113,7 @@ async function run(options = {}) {
 
 async function main() {
   const baseline = await run();
+  checkTiming('skipped');
   assert.deepEqual(baseline.input.extracted.fields, { netQuantity: '94g', mrp: null });
   assert.deepEqual(baseline.fields.map(row => [row.value, row.status, row.source]), [
     ['94g', 'pass', 'tesseract'], [null, 'needs-review', null], [null, 'needs-review', null],
@@ -112,11 +122,14 @@ async function main() {
   const consent = { useAi: 'true', started: true };
   for (const options of [{ useAi: 'false' }, { useAi: 'true', noKey: true }, { useAi: 'true', noModel: true }]) {
     assert.deepEqual(await run(options), baseline);
+    checkTiming(options.useAi === 'false' ? 'skipped' : 'not-configured');
   }
   assert.deepEqual(await run({ ...consent, reply: () => { throw Error(); } }), baseline);
+  checkTiming('error');
   console.log('PASS: no consent, missing key/model and provider failure match OCR fixture');
 
   const agree = await run({ ...consent, reply: () => answer({ netQuantity: '0.094 kg' }) });
+  checkTiming('ok');
   assert.deepEqual(panelLabels, ['Panel 0', 'Panel 1']);
   assert.equal(agree.fields[0].source, 'both');
   assert.equal(agree.reviewRequired, false);
@@ -140,11 +153,14 @@ async function main() {
   let finish;
   const slow = { ...consent, reply: () => new Promise(resolve => { finish = resolve; }) };
   assert.deepEqual(await run(slow), baseline);
+  checkTiming('timeout');
   assert.equal(signal.aborted, true);
   finish(answer({ mrp: '85.00' }));
   await new Promise(resolve => setImmediate(resolve));
   assert.deepEqual(stored.contractFields, baseline.fields);
   await assert.rejects(run({ ...slow, blank: true }), { statusCode: 422, code: 'UNREADABLE_OR_NON_LABEL_IMAGE' });
+  checkTiming('error');
+  console.log('PASS: geminiStatus skipped, not-configured, ok, timeout, error and geminiMs');
   assert.equal(signal.aborted, true);
   assert.equal(uploads, 0);
   assert.equal(stored, undefined);
