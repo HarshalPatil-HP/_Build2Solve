@@ -20,7 +20,7 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
 ## Known limits
 
-- Gemini failure or timeout silently falls back to Tesseract-only. The `[scan timing]` log shows `geminiStatus`.
+- Gemini failure or timeout silently falls back to Tesseract-only. The `[scan timing]` log includes status, error class, HTTP status and accepted field and suggestion counts. `node scripts/verifyGeminiPipeline.js` checked these with mocks. The cause of the 35-second Gits scan remains unconfirmed.
 - When configured, the app sends images to Google Gemini. The Scan button has a privacy notice.
 - Confirm only records an acknowledgement. It never changes a verdict.
 - Signup fails on `127.0.0.1`. Use `http://localhost:3000`.

@@ -39,7 +39,8 @@ const resolveMode = (role) => {
 const createScan = async (req) => {
   const started = Date.now();
   const timings = { ocrMs: [], cloudinaryMs: null, rulesAndSaveMs: null,
-    geminiStatus: 'skipped', geminiMs: null };
+    geminiStatus: 'skipped', geminiMs: null, geminiErrorClass: null, geminiHttpStatus: null,
+    geminiAcceptedFieldCount: 0, geminiSuggestionCount: 0 };
   let aiController;
   let aiStarted;
   try {
@@ -83,6 +84,7 @@ const createScan = async (req) => {
   const consent = req.body.useAi === true || req.body.useAi === 'true';
   if (consent && (!process.env.GEMINI_API_KEY?.trim() || !process.env.GEMINI_MODEL?.trim())) {
     timings.geminiStatus = 'not-configured';
+    timings.geminiErrorClass = 'CONFIG';
   } else if (consent) {
     aiController = new AbortController();
     aiStarted = performance.now();
@@ -91,6 +93,9 @@ const createScan = async (req) => {
     pendingAi = extractGemini(panels, { signal: aiController.signal }).then(result => {
       timings.geminiMs = Math.round(performance.now() - aiStarted);
       timings.geminiStatus = result.ok ? 'ok' : result.code === 'TIMEOUT' ? 'timeout' : 'error';
+      timings.geminiErrorClass = result.errorClass;
+      timings.geminiHttpStatus = result.httpStatus;
+      timings.geminiAcceptedFieldCount = result.fields?.filter(field => field.value != null).length ?? 0;
       return result;
     });
   }
@@ -169,6 +174,7 @@ const createScan = async (req) => {
     };
   });
 
+  timings.geminiSuggestionCount = contractFields.filter(field => field.aiSuggestion != null).length;
   const scan = await Scan.create({
     scannedBy: req.user.userId,
     scannerRole: req.user.role,
@@ -242,6 +248,7 @@ const createScan = async (req) => {
     if (aiController && timings.geminiMs === null) {
       // The scan stopped before Gemini settled. Do not wait for cancellation.
       timings.geminiStatus = 'error';
+      timings.geminiErrorClass = 'ABORTED';
       timings.geminiMs = Math.round(performance.now() - aiStarted);
     }
     console.info('[scan timing]', JSON.stringify({ ...timings, totalMs: Date.now() - started }));

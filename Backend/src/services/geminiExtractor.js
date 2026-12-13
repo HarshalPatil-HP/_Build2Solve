@@ -9,9 +9,9 @@ const schema = { type: 'object', additionalProperties: false, required: ['fields
     type: 'object', additionalProperties: false, required: Object.keys(properties), properties,
   } },
 } };
-const failure = code => ({ ok: false, code });
+const failure = (code, errorClass = code, httpStatus = null) => ({ ok: false, code, errorClass, httpStatus });
 
-async function geminiClient({ key, model, parts, signal }) {
+async function geminiClient({ key, model, parts, signal, onStatus }) {
   const response = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' +
     encodeURIComponent(model) + ':generateContent', {
     method: 'POST', signal, redirect: 'error',
@@ -20,7 +20,8 @@ async function geminiClient({ key, model, parts, signal }) {
       responseMimeType: 'application/json', responseJsonSchema: schema,
     } }),
   });
-  if (!response.ok) throw new Error('Provider failure');
+  onStatus(response.status);
+  if (!response.ok) throw new Error();
   const data = await response.json();
   return data.candidates?.[0]?.content?.parts?.filter(part => !part.thought).map(part => part.text).join('');
 }
@@ -42,14 +43,17 @@ function parse(text, count) {
 
 async function extractGemini(panels, { client = geminiClient, env = process.env, signal } = {}) {
   let timer;
+  let httpStatus = null;
+  let errorClass = 'CONFIG';
   try {
     const key = env.GEMINI_API_KEY?.trim();
     const model = env.GEMINI_MODEL?.trim();
-    if (!key || !model) return failure(!key ? 'MISSING_KEY' : 'MISSING_MODEL');
+    if (!key || !model) return failure(!key ? 'MISSING_KEY' : 'MISSING_MODEL', 'CONFIG');
     const edge = Number(String(env.GEMINI_MAX_EDGE ?? '').trim() || 1600);
     const ms = Number(String(env.GEMINI_TIMEOUT_MS ?? '').trim() || 20000);
-    if (!Number.isSafeInteger(edge) || edge < 0 || !Number.isInteger(ms) || ms < 1 || ms > 2147483647) return failure('INVALID_CONFIG');
-    if (!Array.isArray(panels) || !panels.length) return failure('INVALID_INPUT');
+    if (!Number.isSafeInteger(edge) || edge < 0 || !Number.isInteger(ms) || ms < 1 || ms > 2147483647) return failure('INVALID_CONFIG', 'CONFIG');
+    if (!Array.isArray(panels) || !panels.length) return failure('INVALID_INPUT', 'IMAGE_ERROR');
+    errorClass = 'IMAGE_ERROR';
     const controller = new AbortController();
     const expires = performance.now() + ms;
     const active = signal ? AbortSignal.any([signal, controller.signal]) : controller.signal;
@@ -59,7 +63,10 @@ async function extractGemini(panels, { client = geminiClient, env = process.env,
       active.throwIfAborted();
     }
     const deadline = new Promise(resolve => {
-      const cancel = () => resolve(failure(controller.signal.aborted ? 'TIMEOUT' : 'ABORTED'));
+      const cancel = () => {
+        const code = controller.signal.aborted ? 'TIMEOUT' : 'ABORTED';
+        resolve(failure(code, code, httpStatus));
+      };
       if (active.aborted) return cancel();
       active.addEventListener('abort', cancel, { once: true });
       timer = setTimeout(() => controller.abort(), ms);
@@ -83,12 +90,18 @@ async function extractGemini(panels, { client = geminiClient, env = process.env,
         parts.push({ text: 'Panel ' + index }, { inlineData: { mimeType, data: buffer.toString('base64') } });
       }
       checkDeadline();
-      const text = await client({ key, model, parts, signal: active });
+      // Keep only a numeric status and fixed categories, never provider text.
+      errorClass = 'NETWORK_ERROR';
+      const text = await client({ key, model, parts, signal: active, onStatus(status) {
+        httpStatus = status;
+        errorClass = status >= 200 && status < 300 ? 'PARSE_ERROR' : 'HTTP_ERROR';
+      } });
       checkDeadline();
-      try { return parse(text, panels.length); } catch { return failure('INVALID_RESPONSE'); }
+      try { return { ...parse(text, panels.length), httpStatus, errorClass: null }; }
+      catch { return failure('INVALID_RESPONSE', 'PARSE_ERROR', httpStatus); }
     }
     return await Promise.race([deadline, run()]);
-  } catch { return failure('EXTRACTION_FAILED'); }
+  } catch { return failure('EXTRACTION_FAILED', errorClass, httpStatus); }
   finally { clearTimeout(timer); }
 }
 module.exports = { extractGemini };
