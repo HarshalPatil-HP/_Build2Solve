@@ -1,5 +1,7 @@
 ## Done and verified
 
+- `task/extraction-report-fix` has Auth, Scan, Result, History and Admin. See `Frontend/src/routes/AppRouter.jsx`. The three-screen demo lives on `demo/auth-scan`.
+
 - Result, PDF and DOCX share readable field labels. `node scripts/verifyFieldLabels.mjs` (Frontend) and `node scripts/verifyReports.js` (Backend) passed offline.
 
 - Added three team speaking notes for the first project discussion. Check headings with `rg "^## " docs/PROJECT_DISCUSSION.md`.
@@ -7,7 +9,7 @@
 
 Commands below are recorded verification from the implementation commits.
 
-- Backend offline: `npm run test:core` passed extraction, Rule 26, font and placement regression cases.
+- Backend offline: `npm run test:core` passed extraction (including joined CALL US AT), Rule 26, font and placement cases. Missing declarations and poor readability alone no longer cause failure.
 - Backend offline: `node scripts/verifyReports.js` generated mock PDFs and DOCX files, checked content, image-fetch failure handling and DOCX font settings. A rendered PDF header was visually checked.
 - Backend offline: `node scripts/verifyGemini.js` passed mocked extraction, timeout and comparison cases.
 - Frontend: `npm run lint` exited 0 with warnings; `npm run build` built all five pages.
@@ -19,15 +21,14 @@ Commands below are recorded verification from the implementation commits.
 
 - OCR missed the printed 94g and read 949g in the recorded offline sample. Untrusted quantity and font evidence require review.
 - Rule 7 uses estimated scale; isLabel is unknown. The gate rejects unreadable text and can accept unrelated images with text.
-- History search and status filter apply to the current page. Use PNG/JPEG for live scans; API WebP support is incomplete.
+- History search and status filter apply to the current page. The API supports JPEG and PNG, not WebP.
+- The first PDF export can fail. The cause is unconfirmed.
 - Scan latency varies. The earlier browser Network Error was not reproduced; its cause remains unconfirmed.
 
 ## Not yet done
 
-- Admin account provisioning with `node scripts/create-admin.js --confirm` is UNTESTED and requires an explicit operator run. The script defaults to dry run.
-
-- Final five-screen browser regression, live PDF opening and Word rendering after the font change: UNTESTED.
-- Gemini integration and consent UI are pending.
+- Student verification on this branch is pending. Authenticated user and admin flows, live PDF opening and Word rendering after the font change remain UNTESTED on this revision.
+- Gemini is standalone only. Scans use Tesseract. Integration and consent UI are deferred.
 - GitHub final-line promotion is pending approval.
 
 ## Next steps

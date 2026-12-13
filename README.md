@@ -34,6 +34,8 @@ Open the local URL printed by Vite. The default backend health endpoint is `http
 
 ## Stack and five screens
 
+This branch (`task/extraction-report-fix`) includes all five screens. The separate `demo/auth-scan` build shows only Auth, Scan and Result.
+
 React, Vite and Tailwind provide the UI. Express, Mongoose and MongoDB handle authentication, scan records and rule data. Tesseract.js provides English/Hindi OCR. PDFKit and docx generate reports.
 
 | Screen | Route | Purpose |
@@ -46,4 +48,12 @@ React, Vite and Tailwind provide the UI. Express, Mongoose and MongoDB handle au
 
 ## Interpreting results
 
-OCR can misread digits or miss a declaration. Unresolved findings need review. The readability gate checks readable text; `isLabel` remains unknown. Font height is an estimate that depends on the matched word and physical scale. Review the source image before relying on an automated result. Gemini extraction exists as a standalone module; the scan pipeline uses Tesseract. See [current verification and limits](STATUS.md).
+The scan pipeline uses Tesseract. Gemini is a standalone experiment and does not participate in scans.
+
+- OCR can miss declarations or misread digits (for example, 94g as 949g). Check the photo even when a field passes.
+- Missing declarations and low readability require review. Neither alone establishes a violation.
+- The gate checks for readable text. `isLabel` remains unknown, and Rule 7 font height is an estimate.
+- Use JPEG or PNG. The scan API does not support WebP.
+- The first PDF export can fail. Retry once and record any recurring error.
+
+See [current verification and limits](STATUS.md).
