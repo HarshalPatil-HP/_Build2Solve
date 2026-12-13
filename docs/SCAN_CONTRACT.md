@@ -1,12 +1,12 @@
 # Scan API contract
 
-Status: proposed compatibility contract for `POST /api/scans` and
+Status: current contract for `POST /api/scans` and
 `GET /api/scans/:id`. This document does not change the rule engine.
 
 ## Canonical response
 
-Both endpoints should return the same scan-result object inside the existing API
-envelope (`{ statusCode, data, message, success }`). `data` should contain:
+Both endpoints return common scan-result fields inside the existing API
+envelope (`{ statusCode, data, message, success }`). The shared fields in `data` are shown below.
 
 ```json
 {
@@ -58,10 +58,14 @@ The frontend displays exempt as Exempt with its reason; warning and
 requires-visual-verification remain needs-review. Unknown or absent ruleStatus
 must never display pass. The three-valued status is unchanged.
 
-## Optional second opinion (G2)
+## Gemini second opinion (G2)
 
-POST accepts multipart `useAi` (boolean, default false). With explicit consent,
-`GEMINI_API_KEY` and `GEMINI_MODEL`, one request sends all indexed panels
+The frontend always sends `useAi=true` in the multipart scan request.
+The privacy notice next to the Scan button explains that photos go to Google
+Gemini and warns against uploading personal or confidential photos.
+There is no separate checkbox. The API defaults to `false` if a client omits `useAi`.
+
+With `useAi=true` and a configured Gemini key and model, one request sends all indexed panels
 to Google Gemini in parallel with OCR. A photo may already have been sent
 when the OCR gate rejects it. Rejection cancels outstanding work.
 `GEMINI_TIMEOUT_MS` defaults to 20000 including preparation. `GEMINI_MAX_EDGE`
@@ -118,18 +122,6 @@ The current persisted scan stores `analysis.fields`, `analysis.estimatedValues`,
 `supplementaryMetadata`, `ocrRawText`, and `overallStatus`. These old fields
 should remain during migration so existing pages and reports do not break.
 
-## Frontend readers of the old shape
-
-| File:line | Current read | Contract migration impact |
-|---|---|---|
-| `Frontend/src/pages/scan/ScanResultPage.jsx:15-31` | receives/loads old scan object | Can pass `data` directly once the API keeps compatibility fields. |
-| `Frontend/src/components/scan/ScanResultCard.jsx:14-26` | `_id`, `overallStatus`, `images`, `analysis.fields`, `supplementaryMetadata` | Must eventually read `scanId`, `images`, and contract `fields[]`; currently treats old fields array as an object. |
-| `Frontend/src/components/scan/ScanResultCard.jsx:219-223` | nonexistent `analysis.pdpAreaCm2`, `requiredFontMm`, `measuredFontMm`, `fontIsEstimated` | Must derive the Rule 7 row from contract `fields[]`; no fallback measurement. |
-| `Frontend/src/components/scan/ScanResultCard.jsx:254` | `overallStatus === 'non_compliant'` | Backend uses `non-compliant`; normalize in one client adapter later. |
-| `Frontend/src/pages/shared/HistoryPage.jsx:147,166` | `imageUrls`, `overallStatus` | Old fields remain during migration. |
-| `Frontend/src/pages/company/CompanyDashboardPage.jsx:25,116-127` | `overallStatus`, `imageUrls` | Old fields remain during migration. |
-| `Frontend/src/pages/user/UserDashboardPage.jsx:109` | `overallStatus` | Old field remains during migration. |
-
 ## Gate response
 
 For a rejected input, return HTTP 422 with an API error code such as
@@ -140,10 +132,3 @@ legal compliance result.
 
 The gate requires at least 20 OCR words and 60 trimmed characters per image;
 confidence is not used. Text-bearing unrelated images may pass.
-
-## Design notes
-
-OPINION: add a client-side adapter only after the backend emits this contract,
-then remove old-shape reads in one focused frontend task. Keeping both response
-shapes temporarily is safer for the viva than changing the frontend and backend
-at once.

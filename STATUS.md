@@ -1,32 +1,28 @@
 ## Done and verified
 
-- Frontend `node scripts/verifyScanRendering.mjs` and `node scripts/verifyReportDownload.mjs` checked owner and viewer displays and the field-only request. Backend `node scripts/verifyReports.js` checked acknowledgement text in mocked PDF and DOCX files.
+`task/gemini-integration` is the final candidate pending live checks. It has not merged into `main`.
+The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
-- Backend `node scripts/verifyConfirm.js` (mocked) checked owner-only, record-only confirmation, repeat requests and unchanged engine evidence. No rule replay.
+**Checked by the student live**
 
-- Student Gits test on the checkbox version showed three Gemini suggestions, including 100g. OCR alone missed the quantity.
-- Frontend `node scripts/verifyScanRendering.mjs` and Backend `node scripts/verifyReports.js` check “Confirmed by 2 readers” for passing OCR/Gemini matches in Result, PDF and DOCX. The scan button requests AI on submit. The API defaults to OCR alone without explicit useAi.
+- On 28 Nov, the student passed 9 of 9 browser rehearsal steps on an earlier revision.
+  These covered signup and login, scanning and readable labels, review reasons, PDF and DOCX opening,
+  History, blank-image rejection (422), the not-found page, admin access and normal-user denial.
+- On the checkbox version, the Gits scan showed three Gemini suggestions for net quantity (100g),
+  manufacturer and consumer care. This test predates the single-button flow and Confirm.
 
-- G3 offline on `task/gemini-integration`: Frontend `node scripts/verifyScanAdapter.mjs` and `node scripts/verifyScanRendering.mjs` checked consent, quoted suggestions and review banners. Backend `node scripts/verifyReports.js` checked mocked PDF/DOCX advice and disagreements.
+**Checked offline with mocks**
 
-- G2 backend on `task/gemini-integration`: `node scripts/verifyGeminiPipeline.js` (Backend, mocked) checked opt-in, OCR fallback, advisory evidence, aborts, POST/GET service results and legacy records.
-
-- `task/extraction-report-fix` has Auth, Scan, Result, History and Admin. See `Frontend/src/routes/AppRouter.jsx`. The three-screen demo lives on `demo/auth-scan`.
-
-- Result, PDF and DOCX share readable field labels. `node scripts/verifyFieldLabels.mjs` (Frontend) and `node scripts/verifyReports.js` (Backend) passed offline.
-
-Commands below are recorded verification from the implementation commits.
-
-- Backend offline: `npm run test:core` passed extraction (including joined CALL US AT), Rule 26, font and placement cases. Missing declarations and poor readability alone no longer cause failure.
-- Backend offline: `node scripts/verifyReports.js` generated mock PDFs and DOCX files, checked content, image-fetch failure handling and DOCX font settings. A rendered PDF header was visually checked.
-- Backend offline: `node scripts/verifyGemini.js` passed mocked extraction, timeout and comparison cases.
-- Frontend: `npm run lint` exited 0 with warnings; `npm run build` built all five pages.
-- Frontend offline: `node scripts/verifyScanAdapter.mjs`, `node scripts/verifyScanRendering.mjs` and `node scripts/verifyReportDownload.mjs` passed result and report-request checks.
-- Frontend offline: `node scripts/verifyHistory.mjs`, `node scripts/verifyAdminDashboard.mjs` and `node scripts/verifyFiveScreenRoles.mjs` passed API-shape, state and access tests.
-- On 28 Nov, the student's browser rehearsal passed 9 of 9 steps on an earlier revision. Signup and login worked. A scan showed readable labels and review reasons. PDF and DOCX files opened. History showed the scan. A blank image returned HTTP 422. `/xyz` showed “Page not found”. The admin dashboard opened for an admin and denied access to a normal user. Repeat all nine steps on this revision.
+- G2. Backend `node scripts/verifyGeminiPipeline.js` checked fallback, timing, evidence and API response consistency.
+- G3. Frontend `node scripts/verifyScanAdapter.mjs` and `node scripts/verifyScanRendering.mjs` checked the scan button, reader agreement, disagreements and review banners.
+- Confirm. Backend `node scripts/verifyConfirm.js` checked ownership, repeat requests and unchanged verdicts. Frontend `node scripts/verifyReportDownload.mjs` checked the field-only request.
+- Reports. Backend `node scripts/verifyReports.js` checked generated PDF and DOCX text for suggestions and owner or viewer acknowledgements.
 
 ## Known limits
 
+- Gemini failure or timeout silently falls back to Tesseract-only. The `[scan timing]` log shows `geminiStatus`.
+- When configured, the app sends images to Google Gemini. The Scan button has a privacy notice.
+- Confirm only records an acknowledgement. It never changes a verdict.
 - Signup fails on `127.0.0.1`. Use `http://localhost:3000`.
 - Atlas contains test scans and one older scan incorrectly marked compliant.
 - OCR misses the consumer care details in `test1.jpg`. Generic names often go undetected.
@@ -38,12 +34,11 @@ Commands below are recorded verification from the implementation commits.
 
 ## Not yet done
 
-- Student verification on this branch is pending. Authenticated user and admin flows, live PDF opening and Word rendering after the font change remain UNTESTED on this revision.
-- The single-button scan flow, live agreement badge, Confirm, persistence, updated downloads and latency are UNTESTED in the browser.
-- GitHub final-line promotion is pending approval.
+- UNTESTED live on this revision: single-button scans, Confirm, persistence after refresh and History, updated PDF/DOCX downloads and latency.
+- The candidate branch still needs a merge decision. GitHub promotion is pending approval.
 
 ## Next steps
 
-1. Check all five screens with existing records and appropriate roles.
-2. Verify PDF delivery and DOCX text in Word with the student.
-3. Review the proposed GitHub promotion and rollback steps before release.
+1. Scan Gits and e9sd at `http://localhost:3000`. Compare readings with the labels and capture screenshots and `[scan timing]`.
+2. Confirm a suggestion, refresh, reopen it from History and check the unchanged verdict and wording in both downloads.
+3. Review live evidence before promotion. If checks fail, use `task/extraction-report-fix` as the fallback and retain the Gemini branch for testing.
