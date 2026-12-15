@@ -1,10 +1,14 @@
 ## Done and verified
 
-`task/gemini-integration` is the final candidate pending live checks. It has not merged into `main`.
+`task/gemini-integration` is the final candidate. It has not merged into `main`.
 The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
 **Checked by the student live**
 
+- On 16 Dec, the single-button Gits scan returned HTTP 201 in about 17 s.
+  The backend logged `geminiStatus=ok`, 3 accepted fields and 3 suggestions.
+  OCR took 11.5 s, Cloudinary 4.9 s and rules plus save 0.4 s. Gemini ran in parallel for 7.3 s.
+  Confirm returned HTTP 200. These logs establish API results only.
 - On 28 Nov, the student passed 9 of 9 browser rehearsal steps on an earlier revision.
   These covered signup and login, scanning and readable labels, review reasons, PDF and DOCX opening,
   History, blank-image rejection (422), the not-found page, admin access and normal-user denial.
@@ -20,7 +24,9 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
 ## Known limits
 
-- Gemini failure or timeout silently falls back to Tesseract-only. The `[scan timing]` log includes status, error class, HTTP status and accepted field and suggestion counts. `node scripts/verifyGeminiPipeline.js` checked these with mocks. The cause of the 35-second Gits scan remains unconfirmed.
+- On a slow hotspot, one Gits scan took 48 s. Cloudinary took 38 s and Gemini hit its 20 s timeout in parallel.
+  Raising `GEMINI_TIMEOUT_MS` in the local `Backend/.env` allows more time for Gemini. It does not speed up Cloudinary.
+- Gemini failure or timeout silently falls back to Tesseract-only. Check `geminiStatus` in the `[scan timing]` log.
 - When configured, the app sends images to Google Gemini. The Scan button has a privacy notice.
 - Confirm only records an acknowledgement. It never changes a verdict.
 - Signup fails on `127.0.0.1`. Use `http://localhost:3000`.
@@ -34,11 +40,11 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
 ## Not yet done
 
-- UNTESTED live on this revision: single-button scans, Confirm, persistence after refresh and History, updated PDF/DOCX downloads and latency.
-- The candidate branch still needs a merge decision. GitHub promotion is pending approval.
+- UNTESTED on this revision: Gits suggestion display, confirmation after refresh and History, unchanged row status, updated PDF/DOCX wording and the e9sd result.
+- Merge into `main` and GitHub promotion are pending approval.
 
 ## Next steps
 
-1. Scan Gits and e9sd at `http://localhost:3000`. Compare readings with the labels and capture screenshots and `[scan timing]`.
-2. Confirm a suggestion, refresh, reopen it from History and check the unchanged verdict and wording in both downloads.
-3. Review live evidence before promotion. If checks fail, use `task/extraction-report-fix` as the fallback and retain the Gemini branch for testing.
+1. Review the saved Gits suggestions. Refresh and reopen from History to check the confirmation badge and unchanged verdict.
+2. Check both exports and compare the e9sd manufacturer and quantity against the photo.
+3. Review the evidence and rerun offline checks before approving promotion. Keep `task/extraction-report-fix` as the fallback.
