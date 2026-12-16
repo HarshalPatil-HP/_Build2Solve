@@ -1,4 +1,7 @@
 // Standalone process. Replace all external services before loading the scan service.
+const sharp = require('sharp');
+const { mock: testMock } = require('node:test');
+let originals, uploaded, ocrCount, saves, releaseExtraction, aiInputs;
 const assert = require('node:assert/strict');
 const { ObjectId } = require('mongoose').Types;
 const Scan = require('../src/models/scan.model');
@@ -38,10 +41,17 @@ mock('../src/models', {
     },
     findById: () => ({ populate: () => Scan.hydrate(stored) }),
   },
-  Product: { create: () => ({ _id: productId, scanCount: 0, save() {} }) },
+  Product: { create() { saves++; return { _id: productId, scanCount: 0, save() {} }; } },
   Violation: { find: () => [] },
 });
-mock('../src/config/cloudinary', { uploadImage() { uploads++; return { secure_url: null }; } });
+mock('../src/config/cloudinary', { uploadImage(buffer) {
+  assert.equal(ocrCount, originals.length);
+  assert.equal(saves, 0);
+  uploaded.push(buffer);
+  uploads++;
+  releaseExtraction?.();
+  return { secure_url: null };
+} });
 mock('../src/services/report.service', {});
 mock('../src/services/riskScore.service', {});
 mock('../src/utils', {
@@ -50,12 +60,20 @@ mock('../src/utils', {
     constructor(statusCode, message, code) { super(message); Object.assign(this, { statusCode, code }); }
   },
 });
-mock('../src/services/ocr.service', { runOcr() {
+mock('../src/services/ocr.service', { runOcr(buffer) {
+  assert.equal(buffer, originals[ocrCount++]);
+  assert.equal(uploads, 0);
   if (scenario.started) assert.equal(calls, 1);
-  return scenario.blank ? { rawText: '', blocks: [] } :
+  return scenario.blank || scenario.rejectLast && ocrCount === originals.length ? { rawText: '', blocks: [] } :
     { rawText: 'label '.repeat(20), blocks: Array(20).fill({}) };
 } });
-mock('../src/services/extraction.service', { extractFields() {
+mock('../src/services/extraction.service', { async extractFields() {
+  if (scenario.overlap) {
+    await new Promise((resolve, reject) => {
+      const timer = setTimeout(() => reject(new Error('Upload waited for extraction')), 3000);
+      releaseExtraction = () => { clearTimeout(timer); resolve(); };
+    });
+  }
   return {
     fields: { netQuantity: '94g', mrp: null },
     matchedBlocks: { netQuantity: { imageIndex: 0, x: 1, y: 2, width: 3, height: 4 } },
@@ -76,6 +94,8 @@ let panelLabels;
 global.fetch = async (_, args) => {
   calls++;
   signal = args.signal;
+  aiInputs = JSON.parse(args.body).contents[0].parts.filter(p => p.inlineData)
+    .map(p => Buffer.from(p.inlineData.data, 'base64'));
   panelLabels = JSON.parse(args.body).contents[0].parts.slice(1).filter(p => p.text).map(p => p.text);
   const text = await scenario.reply();
   const status = scenario.httpStatus ?? 200;
@@ -95,7 +115,9 @@ function answer(values, index = 0) {
 async function run(options = {}) {
   timing = undefined;
   scenario = options;
-  calls = uploads = 0;
+  calls = uploads = ocrCount = saves = 0;
+  uploaded = [];
+  releaseExtraction = aiInputs = undefined;
   stored = signal = input = undefined;
   // Synthetic process-local configuration only. No .env loading.
   Object.assign(process.env, {
@@ -105,7 +127,7 @@ async function run(options = {}) {
   const { error, value } = scanSchema.validate({ productName: 'Sample', category: 'other', useAi: options.useAi });
   assert.ifError(error);
   assert.equal(value.useAi, options.useAi === 'true');
-  const scanFiles = [0, 1].map(() => ({ buffer: Buffer.alloc(1), mimetype: 'image/png' }));
+  const scanFiles = originals.map(buffer => ({ buffer, mimetype: 'image/png' }));
   const post = await createScan({ user, body: value, scanFiles });
   const get = await getScanById(user, post.scanId);
   assert.equal(post.isOwner, true);
@@ -119,7 +141,16 @@ async function run(options = {}) {
 }
 
 async function main() {
-  const baseline = await run();
+  const png = (width, height) => sharp({ create: { width, height, channels: 3, background: 'white' } }).png().toBuffer();
+  originals = [await png(2000, 1000), await png(80, 120)];
+  const baseline = await run({ overlap: true });
+  for (const [index, [width, height]] of [[1600, 800], [80, 120]].entries()) {
+    const meta = await sharp(uploaded[index]).metadata();
+    assert.deepEqual([meta.format, meta.width, meta.height], ['jpeg', width, height]);
+    const expected = await sharp(originals[index]).resize(width, height).jpeg({ quality: 85 }).toBuffer();
+    assert.deepEqual(uploaded[index], expected);
+  }
+  console.log('PASS: JPEG 85, 1600px cap, no enlargement, upload overlaps extraction after both gates');
   const storedBaseline = structuredClone(stored.contractFields);
   assert(!('effectiveStatus' in storedBaseline[0]));
   assert.equal(baseline.fields[0].effectiveStatus, 'pass');
@@ -143,7 +174,10 @@ async function main() {
   checkDiagnostics('NETWORK_ERROR');
   assert.deepEqual(await run({ useAi: 'true', edge: '-1' }), baseline);
   checkDiagnostics('CONFIG');
-  assert.deepEqual(await run({ useAi: 'true', edge: '8' }), baseline);
+  // Simulate only Gemini's PNG conversion failing. Cloudinary still receives valid JPEGs.
+  const pngFailure = testMock.method(sharp.prototype, 'png', () => { throw new Error(); });
+  try { assert.deepEqual(await run({ useAi: 'true', edge: '8' }), baseline); }
+  finally { pngFailure.mock.restore(); }
   checkDiagnostics('IMAGE_ERROR');
   assert.deepEqual(await run({ ...consent, httpStatus: 429, reply: () => '' }), baseline);
   checkDiagnostics('HTTP_ERROR', 429);
@@ -157,6 +191,7 @@ async function main() {
   const agree = await run({ ...consent, reply: () => answer({ netQuantity: '0.094 kg' }) });
   checkTiming('ok');
   checkDiagnostics(null, 200, 1, 0);
+  assert.deepEqual(aiInputs, originals);
   assert.deepEqual(panelLabels, ['Panel 0', 'Panel 1']);
   assert.equal(agree.fields[0].source, 'both');
   assert.equal(agree.reviewRequired, false);
@@ -203,6 +238,11 @@ async function main() {
   assert.equal(stored, undefined);
   console.log('PASS: timeout, late reply ignored, OCR rejection aborts before upload/save');
 
+  await assert.rejects(run({ rejectLast: true }), { statusCode: 422 });
+  assert.equal(uploads, 0);
+  assert.equal(saves, 0);
+  assert.equal(stored, undefined);
+  console.log('PASS: original OCR and Gemini inputs, last panel rejection blocks every upload and write');
   await run();
   delete stored.contractFields;
   delete stored.reviewRequired;

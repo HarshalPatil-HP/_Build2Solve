@@ -1,3 +1,4 @@
+const sharp = require('sharp');
 const { projectReadings } = require('./officerSignoff');
 const { uploadImage } = require('../config/cloudinary');
 const { Scan, Product, Violation, User, Company, Report, Rule } = require('../models');
@@ -12,6 +13,27 @@ const { updateRiskScore } = require('./riskScore.service');
 const reportService = require('./report.service');
 const MIN_OCR_WORDS = 20;
 const MIN_OCR_CHARS = 60;
+
+// Only prepare bytes locally during OCR. A rejected panel must never start an upload.
+async function prepareUpload(buffer) {
+  try {
+    return await sharp(buffer).autoOrient()
+      .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true })
+      .flatten({ background: 'white' }).jpeg({ quality: 85 }).toBuffer();
+  } catch {
+    // Defer the error until after the OCR gate, including when OCR rejects first.
+    return null;
+  }
+}
+
+async function uploadPanels(copies, timings) {
+  const buffers = await Promise.all(copies);
+  if (buffers.includes(null)) throw new ApiError(400, 'Cannot prepare label image', 'INVALID_IMAGE');
+  const started = Date.now();
+  const results = await Promise.all(buffers.map(buffer => uploadImage(buffer)));
+  timings.cloudinaryMs = Date.now() - started;
+  return results;
+}
 
 const resolveCompanyId = async (reqUser, bodyCompanyId) => {
   if (reqUser.role === 'company') {
@@ -81,6 +103,7 @@ const createScan = async (req) => {
 
   const effectiveCategory = product?.category || category;
   const ocrResults = [];
+  const copies = [];
   let pendingAi;
   const consent = req.body.useAi === true || req.body.useAi === 'true';
   if (consent && (!process.env.GEMINI_API_KEY?.trim() || !process.env.GEMINI_MODEL?.trim())) {
@@ -105,6 +128,7 @@ const createScan = async (req) => {
   for (const [imageIndex, file] of files.entries()) {
     const dimensions = getImageDimensions(file.buffer);
     if (!dimensions?.height) throw new ApiError(400, `Could not read dimensions for image ${imageIndex + 1}`, 'INVALID_IMAGE');
+    copies.push(prepareUpload(file.buffer));
     const ocrStarted = Date.now();
     const { rawText, blocks } = await runOcr(file.buffer);
     timings.ocrMs.push(Date.now() - ocrStarted);
@@ -119,12 +143,11 @@ const createScan = async (req) => {
       blocks: blocks.map((block) => ({ ...block, imageIndex, imageHeightPx: dimensions.height })),
     });
   }
-  const uploadStarted = Date.now();
-  const cloudResults = await Promise.all(files.map((file) => uploadImage(file.buffer)));
-  timings.cloudinaryMs = Date.now() - uploadStarted;
   const rawText = ocrResults.map((result, index) => `--- Image ${index + 1} ---\n${result.rawText}`).join('\n\n');
-  const extracted = await extractFields(ocrResults, effectiveCategory);
-  const ai = await pendingAi;
+  // Every panel passed. Overlap network transfer with extraction and any remaining AI work.
+  const [cloudResults, extracted, ai] = await Promise.all([
+    uploadPanels(copies, timings), extractFields(ocrResults, effectiveCategory), pendingAi,
+  ]);
   aiController = undefined;
 
   // Includes rule queries and persistence; OCR and upload are measured separately.
