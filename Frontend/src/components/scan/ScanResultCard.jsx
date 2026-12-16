@@ -28,7 +28,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
     scanId,
     isOwner,
     overallStatus,
-    reviewRequired, signoff,
+    reviewRequired, signoff, geminiStatus,
     images = [],
     fields = [],
     productName, category,
@@ -88,6 +88,9 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
           <div>
             <h2 className="text-xl font-extrabold">{banner.title}</h2>
             <p className="text-xs text-white/90">{banner.subtitle}</p>
+            {['timeout', 'error'].includes(geminiStatus) && (
+              <p className="mt-2 text-sm">AI reader was unavailable (timed out); showing the OCR reading.</p>
+            )}
             <details className="mt-2 text-xs">
               <summary className="cursor-pointer">Technical details</summary>
               <p>Stored overallStatus: {scanData.data?.overallStatus ?? scanData.overallStatus ?? scanData.scan?.overallStatus ?? overallStatus}</p>

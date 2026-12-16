@@ -207,6 +207,7 @@ const createScan = async (req) => {
     imageUrls: cloudResults.map((result) => result.secure_url),
     contractImages,
     contractFields,
+    geminiStatus: timings.geminiStatus,
     reviewRequired: contractFields.some(field => field.reviewRequired),
     ocrRawText: rawText,
     extractedFields: {
@@ -359,7 +360,7 @@ const getScanReport = async (user, scanId, format = 'pdf') => {
   const { scan } = await getScanById(user, scanId);
   const violations = await Violation.find({ scanId: scan._id });
 
-  const filter = { scanId: scan._id, format, templateVersion: 5 };
+  const filter = { scanId: scan._id, format, templateVersion: 6 };
   if (scan.confirmations?.length) {
     // Acknowledged reports have viewer-specific wording. Ignore older exports.
     filter.generatedBy = user.userId;

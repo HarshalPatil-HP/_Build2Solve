@@ -38,6 +38,12 @@ try {
   const render = data => renderToStaticMarkup(createElement(Card, {
     role: 'user', onMismatch: () => {}, scanData: { overallStatus: 'compliant', ...data },
   }));
+  const notice = 'AI reader was unavailable (timed out); showing the OCR reading.';
+  for (const geminiStatus of ['timeout', 'error', 'skipped', 'not-configured', 'ok', undefined]) {
+    const html = render({ scan: { geminiStatus } });
+    assert.equal(html.split(notice).length - 1, ['timeout', 'error'].includes(geminiStatus) ? 1 : 0);
+  }
+  console.log('PASS: one OCR fallback notice for timeout and error only');
   for (const value of [null, '94g']) {
     const html = render({ fields: [{ fieldName: 'netQuantity', value, ruleStatus: value ? 'pass' : null,
       reviewRequired: true, aiSuggestion: '949g', evidence: { quote: 'NET WT 949g', imageIndex: 1 } }] });

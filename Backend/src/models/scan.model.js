@@ -37,6 +37,8 @@ const scanSchema = new mongoose.Schema({
   contractImages: { type: [mongoose.Schema.Types.Mixed], default: undefined },
   contractFields: { type: [mongoose.Schema.Types.Mixed], default: undefined },
   reviewRequired: { type: Boolean, default: false },
+  // Absent on older scans. Do not store provider diagnostics or response bodies.
+  geminiStatus: { type: String, enum: ['skipped', 'not-configured', 'ok', 'timeout', 'error'] },
   confirmations: [{
     type: { type: String, enum: ['confirm', 'mismatch'], default: 'confirm' },
     _id: false,

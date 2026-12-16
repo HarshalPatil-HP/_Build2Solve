@@ -22,8 +22,9 @@ async function main() {
   };
   let fetches = 0;
   for (const name of ['exemptions', 'unavailable-font', 'failing-image', 'suggestion-only', 'disagreement', 'agreement',
-    'confirmed-owner', 'confirmed-viewer', 'mismatch', 'all-read', 'hidden-font-fail', 'visible-mrp-fail']) {
+    'confirmed-owner', 'confirmed-viewer', 'mismatch', 'all-read', 'hidden-font-fail', 'visible-mrp-fail', 'timeout', 'error', 'ok']) {
     const scan = { ...base, imageUrls: name === 'failing-image' ? ['https://example.invalid/image.png'] : [] };
+    if (['timeout', 'error', 'ok'].includes(name)) scan.geminiStatus = name;
     if (name === 'hidden-font-fail' || name === 'visible-mrp-fail') {
       const hidden = name === 'hidden-font-fail';
       scan.overallStatus = hidden ? 'non-compliant' : 'needs-review';
@@ -95,6 +96,8 @@ async function main() {
       else assert(text.includes('Not detected'));
       assert.doesNotMatch(text, /Rule[s]?\s*7\b|Numeral height|fontSize|Measurement unavailable/i);
       const unwrapped = text.replace(/\s+/g, ' ');
+      const notice = 'AI reader was unavailable (timed out); showing the OCR reading.';
+      assert.equal(unwrapped.split(notice).length - 1, ['timeout', 'error'].includes(name) ? 1 : 0);
       const flagged = name === 'visible-mrp-fail';
       assert.equal(unwrapped.includes('Verdict: Violations flagged'), flagged);
       assert.equal(unwrapped.includes('Verdict: Needs review'), !flagged);

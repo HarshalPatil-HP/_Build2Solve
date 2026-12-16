@@ -131,6 +131,10 @@ async function run(options = {}) {
   const post = await createScan({ user, body: value, scanFiles });
   const get = await getScanById(user, post.scanId);
   assert.equal(post.isOwner, true);
+  assert.equal(post.scan.geminiStatus, timing.geminiStatus);
+  assert.equal(stored.geminiStatus, timing.geminiStatus);
+  assert.equal(get.scan.geminiStatus, timing.geminiStatus);
+  assert.deepEqual(Object.keys(stored).filter(key => key.startsWith('gemini')), ['geminiStatus']);
   assert.deepEqual(Array.from(post.confirmations), []);
   for (const key of ['fields', 'reviewRequired', 'overallStatus', 'scanId', 'images', 'isOwner', 'confirmations']) {
     assert.deepEqual(get[key], post[key]);
@@ -246,7 +250,10 @@ async function main() {
   await run();
   delete stored.contractFields;
   delete stored.reviewRequired;
+  delete stored.geminiStatus;
   const legacy = await getScanById(user, stored._id);
+  assert.equal(legacy.scan.geminiStatus, undefined);
+  console.log('PASS: status only persisted across POST and GET, absent on legacy scans');
   assert.equal(legacy.reviewRequired, false);
   assert.equal(legacy.fields[0].source, 'tesseract');
   assert.equal(legacy.fields[0].ruleStatus, 'pass');

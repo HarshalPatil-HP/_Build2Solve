@@ -1,5 +1,14 @@
 ## Done and verified
 
+- Cloudinary copies use JPEG quality 85 with a 1600 px longest-edge cap.
+  Local preparation overlaps OCR. Upload waits for every gate and overlaps extraction.
+  Original reader buffers are unchanged. Result and exports show OCR fallback for timeout/error.
+- Offline checks passed with `npm run test:core`, `node scripts/verifyGeminiPipeline.js`,
+  `node scripts/verifyReports.js` (15 fixtures), frontend lint (nine warnings),
+  temporary build and all seven frontend verification scripts. Live checks UNTESTED.
+- Local Sharp byte comparison reduced Gits by 90% and e9sd by 87%.
+  Re-encoding increased test2.jpeg by 13% and test3.jpeg by 19%.
+
 - Result and export verdicts follow visible failures. Stored status stays in collapsed details.
   Offline `node scripts/verifyReports.js` passed 12 PDF/DOCX cases, including hidden
   font failure and visible MRP failure. All seven frontend checks, temporary build
@@ -58,7 +67,7 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
 - On a slow hotspot, one Gits scan took 48 s. Cloudinary took 38 s and Gemini hit its 20 s timeout in parallel.
   Raising `GEMINI_TIMEOUT_MS` in the local `Backend/.env` allows more time for Gemini. It does not speed up Cloudinary.
-- Gemini failure or timeout silently falls back to Tesseract-only. Check `geminiStatus` in the `[scan timing]` log.
+- The fallback notice says “timed out” for both timeout and error. Check stored `geminiStatus` for the distinction. Older scans lack this field.
 - When configured, the app sends images to Google Gemini. The Scan button has a privacy notice.
 - Report mismatch replaces Confirm. Old acknowledgements remain readable. Neither changes a verdict.
 - Signup fails on `127.0.0.1`. Use `http://localhost:3000`.

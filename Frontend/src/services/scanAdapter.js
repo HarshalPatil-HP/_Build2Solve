@@ -35,6 +35,7 @@ export function adaptScanResponse(response) {
   return {
     scanId: data.scanId ?? legacy._id ?? legacy.id ?? null,
     signoff: data.signoff,
+    geminiStatus: legacy.geminiStatus ?? data.geminiStatus,
     isOwner: data.isOwner === true,
     overallStatus: normalizeOverallStatus(data.overallStatus ?? legacy.overallStatus),
     productName: data.product?.name ?? legacy.productId?.name ?? legacy.productName,
