@@ -1,3 +1,4 @@
+const { projectReadings } = require('./officerSignoff');
 const { uploadImage } = require('../config/cloudinary');
 const { Scan, Product, Violation, User, Company, Report, Rule } = require('../models');
 const { ApiError, getImageDimensions } = require('../utils');
@@ -266,17 +267,7 @@ const toContract = (scan, user) => ({
   overallStatus: scan.overallStatus,
   reviewRequired: scan.reviewRequired ?? false,
   images: scan.contractImages || scan.imageUrls.map((url, imageIndex) => ({ url, imageIndex, width: null, height: null })),
-  fields: (scan.contractFields || scan.analysis.fields.map((field) => ({
-    fieldName: field.fieldName, value: field.value ?? null,
-    status: ['pass', 'fail'].includes(field.status) ? field.status : 'needs-review',
-    confidence: null, box: null, imageIndex: null, ruleRef: field.ruleReference ?? null,
-  }))).map((field) => ({
-    source: FIELDS.includes(field.fieldName) && field.value ? 'tesseract' : null,
-    aiSuggestion: null, evidence: null, reviewRequired: false,
-    ...field,
-    // Recover original engine evidence for contracts saved before ruleStatus.
-    ruleStatus: field.ruleStatus ?? scan.analysis.fields.find((row) => row.fieldName === field.fieldName)?.status ?? null,
-  })),
+  ...projectReadings(scan),
 });
 
 const buildScanFilter = (user) => {
@@ -311,35 +302,41 @@ const getScanById = async (user, scanId) => {
   return { ...toContract(scan, user), scan, violations };
 };
 
-const confirmSuggestion = async (user, scanId, body) => {
+const recordFeedback = async (user, scanId, body, type) => {
   const fieldName = body?.fieldName;
   if (!/^[a-f\d]{24}$/i.test(scanId) || !FIELDS.includes(fieldName) || Object.keys(body).length !== 1) {
     throw new ApiError(400, 'Supply only a declaration field name', 'VALIDATION_ERROR');
   }
   const scan = await Scan.findById(scanId);
   if (!scan) throw new ApiError(404, 'Scan not found', 'NOT_FOUND');
-  if (!isOwner(scan, user)) throw new ApiError(403, 'Only the scan owner can confirm', 'FORBIDDEN');
+  if (!isOwner(scan, user)) throw new ApiError(403, 'Only the scan owner can report a reading', 'FORBIDDEN');
 
-  const field = scan.contractFields?.find(row => row.fieldName === fieldName);
-  const value = field?.aiSuggestion;
+  const field = projectReadings(scan).fields.find(row => row.fieldName === fieldName);
+  const mismatch = type === 'mismatch';
+  const value = field?.aiSuggestion || (mismatch ? field?.value : null);
   const quote = field?.evidence?.quote;
-  if (typeof value !== 'string' || !value.trim() || typeof quote !== 'string' || !quote.trim()) {
+  if (typeof value !== 'string' || !value.trim() || (!mismatch && (typeof quote !== 'string' || !quote.trim()))) {
     throw new ApiError(409, 'No stored suggestion with a quote for this field', 'NO_SUGGESTION');
   }
   // Only append evidence. The predicate makes repeat submissions a no-op.
   await Scan.updateOne(
-    { _id: scanId, scannedBy: user.userId, 'confirmations.fieldName': { $ne: fieldName } },
-    { $push: { confirmations: { fieldName, confirmedBy: user.userId, confirmedAt: new Date(), value, quote } } },
+    { _id: scanId, scannedBy: user.userId, confirmations: { $not: { $elemMatch: {
+      fieldName, type: mismatch ? 'mismatch' : { $ne: 'mismatch' },
+    } } } },
+    { $push: { confirmations: { type, fieldName, confirmedBy: user.userId, confirmedAt: new Date(), value, quote } } },
     { runValidators: true }
   );
   return getScanById(user, scanId);
 };
 
+const confirmSuggestion = (user, id, body) => recordFeedback(user, id, body, 'confirm');
+const reportMismatch = (user, id, body) => recordFeedback(user, id, body, 'mismatch');
+
 const getScanReport = async (user, scanId, format = 'pdf') => {
   const { scan } = await getScanById(user, scanId);
   const violations = await Violation.find({ scanId: scan._id });
 
-  const filter = { scanId: scan._id, format };
+  const filter = { scanId: scan._id, format, templateVersion: 2 };
   if (scan.confirmations?.length) {
     // Acknowledged reports have viewer-specific wording. Ignore older exports.
     filter.generatedBy = user.userId;
@@ -368,4 +365,4 @@ const parseLocation = (location) => {
   }
 };
 
-module.exports = { createScan, getScans, getScanById, getScanReport, confirmSuggestion };
+module.exports = { createScan, getScans, getScanById, getScanReport, confirmSuggestion, reportMismatch };

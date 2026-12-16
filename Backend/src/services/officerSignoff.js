@@ -1,0 +1,88 @@
+const { FIELDS, canonical, normalize } = require('./fieldCompare');
+const labels = require('../../../Frontend/src/shared/scanFieldLabels.json');
+
+const cues = {
+  netQuantity: /\bnet\s*(?:wt|weight|qty|quantity|contents?)\b/,
+  mrp: /\bm\.?r\.?p\b|\brs\b|₹/,
+  mfgDate: /\b(?:mfd|mfg|pkd|packed\s+on)\b/,
+  manufacturer: /\b(?:manufactured|marketed|packed)\s+by\b/,
+  consumerCare: /\b(?:call|e-?mail|consumer\s+care)\b/,
+  genericName: /\b(?:generic\s+name|name of (?:the )?(?:commodity|product)|product name)\b/,
+  countryOfOrigin: /\b(?:country of origin|made in)\b/,
+};
+
+// Compare complete tokens, so 100g cannot match 1100g or 0.100g.
+const tokens = {
+  netQuantity: /(?<![\w.,+-])\d+(?:\.\d+)?\s*(?:kg|gms?|g|ml|l)\b/g,
+  mrp: /(?<![\w.,+-])\d+(?:\.\d{1,2})?(?!\w|[.,]\d)/g,
+  mfgDate: /(?<![\w/-])(?:\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}[-/]\d{4}|[a-z]+[ -]*\d{4})(?![\w/-])/g,
+};
+
+function supportedReading(name, value, quote) {
+  const text = normalize(quote);
+  const cue = cues[name].exec(text);
+  if (!cue) return false;
+  if (name === 'consumerCare') {
+    const contact = /[\w.+-]+@[\w.-]+\.[a-z]{2,}|\+?\d(?:[ ()-]*\d){6,14}\b/;
+    const raw = normalize(value);
+    const key = canonical(name, raw);
+    if (!contact.test(raw)) return false;
+    if (!key) return text.includes(raw) && raw.match(contact)[0] === text.match(contact)?.[0];
+    return Array.from(text.matchAll(new RegExp(contact, 'g')), m => canonical(name, m[0])).includes(key);
+  }
+  const key = canonical(name, value);
+  if (!key) return false;
+  const tail = text.slice(cue.index + cue[0].length).trim();
+  if (!tail) return false;
+  if (!tokens[name]) return (canonical(name, tail) + ' ').startsWith(key + ' ');
+  const suffix = tail.replace(/^(?:\.(?!\d)|[:\s])*/, '');
+  const cleaned = name === 'mrp' ? suffix.replace(/^(?:rs\.?|₹|inr)\s*/, '') : suffix;
+  const first = cleaned.match(tokens[name])?.[0];
+  if (!first || !cleaned.startsWith(first)) return false;
+  return canonical(name, first) === key;
+}
+
+function reading(field, scan) {
+  const { fieldName, ruleStatus, value, aiSuggestion, evidence, source } = field;
+  const review = 'needs-review';
+  if (!FIELDS.includes(fieldName)) {
+    return { readBy: null, effectiveStatus: ['fail', 'exempt'].includes(ruleStatus) ? ruleStatus : review };
+  }
+  const mismatch = scan.confirmations?.some(c => c.type === 'mismatch' && c.fieldName === fieldName);
+  const readBy = source === 'both' ? 'both' : aiSuggestion && !value && source !== 'tesseract' ? 'ai' : value || source === 'tesseract' ? 'ocr' : null;
+  const result = { readBy, mismatch: !!mismatch, effectiveStatus: review };
+  if (mismatch) return result;
+  if (ruleStatus === 'fail') return { ...result, effectiveStatus: 'fail' };
+  if ((readBy === 'ocr' && aiSuggestion) || (source === 'both' && (!value || field.reviewRequired))) return result;
+  if (ruleStatus === 'exempt') return { ...result, effectiveStatus: 'exempt' };
+  if (ruleStatus !== 'pass' && readBy !== 'both' && readBy !== 'ai') return result;
+  const candidate = value || aiSuggestion;
+  if (typeof candidate !== 'string' || !candidate.trim() || typeof evidence?.quote !== 'string') return result;
+  const panel = evidence.imageIndex;
+  if (panel != null && (!Number.isInteger(panel) || panel < 0 ||
+      (scan.contractImages?.length && panel >= scan.contractImages.length))) return result;
+  if (readBy === 'both' && field.imageIndex != null && field.imageIndex !== panel) return result;
+  if (supportedReading(fieldName, candidate, evidence.quote)) result.effectiveStatus = 'pass';
+  return result;
+}
+
+function projectReadings(scan) {
+  const fields = (scan.contractFields || scan.analysis.fields.map((field) => ({
+    fieldName: field.fieldName, ruleStatus: field.ruleStatus, value: field.value ?? null,
+    status: ['pass', 'fail'].includes(field.status) ? field.status : 'needs-review',
+    confidence: null, box: null, imageIndex: null, ruleRef: field.ruleReference ?? null,
+  }))).map((field) => ({
+    source: FIELDS.includes(field.fieldName) && field.value ? 'tesseract' : null,
+    aiSuggestion: null, evidence: null, reviewRequired: false,
+    ...field,
+    // Recover original engine evidence for contracts saved before ruleStatus.
+    ruleStatus: field.ruleStatus ?? scan.analysis.fields.find((row) => row.fieldName === field.fieldName)?.status ?? null,
+  })).map(field => ({ ...field, ...reading(field, scan) }));
+  const statuses = FIELDS.map(name => fields.find(f => f.fieldName === name)?.effectiveStatus);
+  const allDeclarationsRead = statuses.includes('pass') && statuses.every(s => s === 'pass' || s === 'exempt');
+  const manualChecks = fields.filter(f => !FIELDS.includes(f.fieldName) && f.effectiveStatus === 'needs-review')
+    .map(f => labels[f.fieldName] || f.fieldName);
+  return { fields, signoff: { allDeclarationsRead, manualChecks } };
+}
+
+module.exports = { projectReadings };

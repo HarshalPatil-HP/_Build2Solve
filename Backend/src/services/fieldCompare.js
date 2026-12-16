@@ -59,4 +59,4 @@ function compareField(fieldName, ocr, ai, panelCount) {
   }
   return { ...result, source: value ? 'tesseract' : 'gemini', aiSuggestion: ai.value, reviewRequired: true, status: 'needs-review' };
 }
-module.exports = { FIELDS, compareField, supported };
+module.exports = { FIELDS, compareField, supported, canonical, normalize };

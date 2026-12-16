@@ -120,6 +120,9 @@ async function run(options = {}) {
 
 async function main() {
   const baseline = await run();
+  const storedBaseline = structuredClone(stored.contractFields);
+  assert(!('effectiveStatus' in storedBaseline[0]));
+  assert.equal(baseline.fields[0].effectiveStatus, 'needs-review');
   checkTiming('skipped');
   checkDiagnostics(null);
   assert.deepEqual(baseline.input.extracted.fields, { netQuantity: '94g', mrp: null });
@@ -181,7 +184,7 @@ async function main() {
   assert.equal(signal.aborted, true);
   finish(answer({ mrp: '85.00' }));
   await new Promise(resolve => setImmediate(resolve));
-  assert.deepEqual(stored.contractFields, baseline.fields);
+  assert.deepEqual(stored.contractFields, storedBaseline);
   await assert.rejects(run({ ...slow, blank: true }), { statusCode: 422, code: 'UNREADABLE_OR_NON_LABEL_IMAGE' });
   checkTiming('error');
   checkDiagnostics('ABORTED');

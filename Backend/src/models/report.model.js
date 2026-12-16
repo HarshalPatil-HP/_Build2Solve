@@ -19,6 +19,7 @@ const reportSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
+  templateVersion: Number,
   format: {
     type: String,
     enum: ['pdf', 'docx'],

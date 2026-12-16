@@ -1,7 +1,8 @@
 const assert = require('node:assert/strict');
 const { ObjectId } = require('mongoose').Types;
 const { Scan, Violation, Report } = require('../src/models');
-const { confirmSuggestion, getScanById, getScanReport } = require('../src/services/scan.service');
+const { projectReadings } = require('../src/services/officerSignoff');
+const { reportMismatch, confirmSuggestion, getScanById, getScanReport } = require('../src/services/scan.service');
 
 // Use the real schema with an in-memory document, never a database connection.
 async function main() {
@@ -21,10 +22,13 @@ async function main() {
   Scan.findById = () => Object.assign(Promise.resolve(doc), { populate: async () => doc });
   Violation.find = async () => [];
   Scan.updateOne = async (filter, update) => {
-    assert.deepEqual(filter, { _id: id, scannedBy: owner.userId, 'confirmations.fieldName': { $ne: fieldName } });
+    const type = update.$push.confirmations.type;
+    assert.deepEqual(filter, { _id: id, scannedBy: owner.userId, confirmations: { $not: { $elemMatch: {
+      fieldName, type: type === 'mismatch' ? type : { $ne: 'mismatch' },
+    } } } });
     assert.deepEqual(Object.keys(update), ['$push']);
     assert.deepEqual(Object.keys(update.$push), ['confirmations']);
-    if (!doc.confirmations.some(c => c.fieldName === filter['confirmations.fieldName'].$ne)) {
+    if (!doc.confirmations.some(c => c.fieldName === fieldName && c.type === type)) {
       doc.confirmations.push(update.$push.confirmations);
       await doc.validate();
     }
@@ -59,6 +63,25 @@ async function main() {
   }
   assert.deepEqual({ ...saved, confirmations: [] }, original);
   console.log('PASS: owner records stored value and quote once; repeat and GET preserve timestamp, OCR, rules and verdict');
+  assert.equal(first.fields[0].effectiveStatus, 'needs-review');
+  const ai = (fieldName, aiSuggestion, quote) => ({
+    fieldName, aiSuggestion, source: 'gemini', evidence: { quote, imageIndex: 0 },
+    value: null, status: 'needs-review', ruleStatus: 'needs-review',
+  });
+  const qty = ai(fieldName, '100g', 'NET WT. 100g');
+  const rows = [qty, ai('mrp','85.00','MRP Rs 85'), ai('mfgDate','2026-09','PKD 09/2026'),
+    ai('consumerCare','1800224020','Call 1800 22 4020'), ai('manufacturer','ABC','Packed by ABC'),
+    ai('genericName','Soap','Generic name: Soap'), ai('countryOfOrigin','India','Made in India')];
+  for (const bad of [ai('mrp','85.00','Price 85.00'), ai(fieldName,'100g','NET WT. 1100g'),
+    ai(fieldName,'100g','NET WT .100g'), ai(fieldName,'0g','NET WT 0g'), ai('mfgDate','2026-02-31','MFD 2026-02-31'),
+    { ...qty, value: '949g', source: 'tesseract', ruleStatus: 'pass' },
+    ...['fontSize','placement'].map(fieldName => ({ ...qty, fieldName, ruleStatus: 'pass' }))]) {
+    const result = projectReadings({ contractFields: [bad] });
+    assert.equal(result.fields[0].effectiveStatus, 'needs-review');
+    assert.equal(result.signoff.allDeclarationsRead, false);
+  }
+  assert.equal(projectReadings({ contractFields: [qty] }).signoff.allDeclarationsRead, false);
+  console.log('PASS: cue, value, zero, date, disagreement, missing and manual checks');
   Report.findOne = filter => ({ sort: () => ({ filter }) });
   for (const viewer of [owner, { ...other, role: 'inspector' }]) {
     const { filter } = await getScanReport(viewer, id);
@@ -66,6 +89,23 @@ async function main() {
     assert.deepEqual(filter.generatedAt, { $gt: entry.confirmedAt });
   }
   console.log('PASS: report lookup excludes older exports and other viewers');
+  doc.contractFields = rows;
+  const before = doc.toObject();
+  const result = await getScanById(owner, id);
+  assert.equal(result.fields[0].readBy, 'ai');
+  assert.equal(result.fields[0].effectiveStatus, 'pass');
+  assert.equal(result.signoff.allDeclarationsRead, true);
+  await assert.rejects(reportMismatch(other, id, { fieldName }), { statusCode: 403 });
+  await assert.rejects(reportMismatch(owner, id, { fieldName, value: '9g' }), { statusCode: 400 });
+  for (let i = 0; i < 2; i++) {
+    const after = await reportMismatch(owner, id, { fieldName });
+    assert.equal(after.fields[0].effectiveStatus, 'needs-review');
+    assert.equal(after.signoff.allDeclarationsRead, false);
+    assert.equal(after.confirmations.length, 2);
+    assert.equal(after.confirmations[1].type, 'mismatch');
+    assert.deepEqual({ ...doc.toObject(), confirmations: before.confirmations }, before);
+  }
+  console.log('PASS: 100g AI-read, seven resolved, owner mismatch once, unchanged analysis and verdict');
 }
 main().catch(error => {
   console.error('Confirmation test failed', error.name, error.stack.match(/verifyConfirm\.js:\d+/)?.[0]);

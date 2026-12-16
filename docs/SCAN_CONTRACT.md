@@ -132,3 +132,15 @@ legal compliance result.
 
 The gate requires at least 20 OCR words and 60 trimmed characters per image;
 confidence is not used. Text-bearing unrelated images may pass.
+
+## Officer review
+
+Create, detail and mismatch responses add fields[].readBy (both, ai, ocr or null),
+effectiveStatus (pass, needs-review, exempt or fail), and signoff with
+allDeclarationsRead and manualChecks (display labels). Only a reading can
+pass the evidence checks in CONFIRM_DESIGN.md. Original status, ruleStatus,
+reviewRequired and overallStatus retain their stored meanings.
+
+POST /api/scans/:id/mismatch accepts only a declaration fieldName from the owner.
+It appends a type mismatch record once, leaves old acknowledgements readable
+and returns the detail response. The UI replaces confirmation with this action.

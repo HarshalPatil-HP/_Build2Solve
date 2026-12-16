@@ -38,12 +38,13 @@ const scanSchema = new mongoose.Schema({
   contractFields: { type: [mongoose.Schema.Types.Mixed], default: undefined },
   reviewRequired: { type: Boolean, default: false },
   confirmations: [{
+    type: { type: String, enum: ['confirm', 'mismatch'], default: 'confirm' },
     _id: false,
     fieldName: { type: String, required: true },
     confirmedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true },
     confirmedAt: { type: Date, required: true },
     value: { type: String, required: true },
-    quote: { type: String, required: true },
+    quote: { type: String, required() { return this.type !== 'mismatch'; } },
   }],
   ocrRawText: {
     type: String,
