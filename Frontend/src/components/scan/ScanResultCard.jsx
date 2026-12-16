@@ -2,13 +2,23 @@ import { useState } from 'react';
 import PropTypes from 'prop-types';
 import FieldStatusRow from './FieldStatusRow';
 import FontCalibratorBox from './FontCalibratorBox';
-import VegDotConfirmBox from './VegDotConfirmBox';
 import { ShieldCheck, AlertTriangle, XCircle, FileText, Download, AlertCircle, Lock, Building } from 'lucide-react';
-import { adaptScanResponse, getScanField, getFontMeasurement } from '../../services/scanAdapter';
+import { fieldDisplayStatus, adaptScanResponse, getScanField, getFontMeasurement } from '../../services/scanAdapter';
 import ReportDownloadButton from '../../components/scan/ReportDownloadButton';
 import fieldLabels from '../../shared/scanFieldLabels.json';
 
 const label = name => Object.hasOwn(fieldLabels, name) ? fieldLabels[name] : name;
+
+const declarations = ['genericName', 'netQuantity', 'mrp', 'mfgDate', 'manufacturer', 'consumerCare', 'countryOfOrigin'];
+const physical = ['fontSize', 'placement', 'gmLabel', 'vegNonVegDot'];
+
+// Older responses have no effectiveStatus. Keep unresolved advice under review.
+function readingStatus(field) {
+  if (field.mismatch) return 'needs-review';
+  if (field.effectiveStatus) return fieldDisplayStatus(field.effectiveStatus);
+  if (field.reviewRequired && !['fail', 'exempt'].includes(field.ruleStatus)) return 'needs-review';
+  return fieldDisplayStatus(field.ruleStatus);
+}
 
 export default function ScanResultCard({ scanData, role, onFileComplaint, onLockCase, onMismatch, reporting }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
@@ -20,7 +30,6 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
     isOwner,
     overallStatus,
     reviewRequired, signoff,
-    category,
     images = [],
     fields = [],
     estimatedValues = [],
@@ -28,7 +37,35 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
     supplementaryMetadata = {},
   } = adaptScanResponse(scanData);
 
-  const fontField = getScanField(fields, 'fontSize');
+  const rows = declarations.map(name => getScanField(fields, name));
+  const read = rows.filter(row => ['pass', 'exempt'].includes(readingStatus(row)));
+  const attention = rows.filter(row => !read.includes(row));
+  const count = read.filter(row => readingStatus(row) === 'pass').length;
+  const manual = fields.filter(row => physical.includes(row.fieldName));
+  const quality = fields.filter(row => row.fieldName === 'readability');
+  const other = fields.filter(row => !declarations.includes(row.fieldName) && !manual.includes(row) && !quality.includes(row));
+
+  function group(title, items, empty) {
+    if (!items.length && !empty) return null;
+    return (
+      <section className="space-y-2 rounded-2xl border border-border bg-surface p-4">
+        <h3 className="font-bold text-text-primary">{title}</h3>
+        {!items.length && <p className="text-sm text-text-secondary">{empty}</p>}
+        {items.map(field => (
+          <FieldStatusRow key={field.fieldName} {...field} title={label(field.fieldName)}
+            displayStatus={readingStatus(field)} manual={manual.includes(field)}
+            declaration={declarations.includes(field.fieldName)}
+            extractedValue={field.value == null ? null : String(field.value)}
+            isOwner={isOwner} reporting={reporting}
+            onMismatch={onMismatch && field.readBy && declarations.includes(field.fieldName)
+              ? () => onMismatch(field.fieldName) : undefined}>
+            {field.fieldName === 'fontSize' && <FontCalibratorBox {...getFontMeasurement(field)}
+              isEstimated={estimatedValues.includes('fontSize')} />}
+          </FieldStatusRow>
+        ))}
+      </section>
+    );
+  }
 
   const getStatusBanner = () => {
     // Keep confirmed violations visible even when another field needs review.
@@ -36,7 +73,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
       case 'compliant':
       case 'pass':
         return {
-          bg: signoff ? 'bg-primary text-white' : 'bg-status-compliant text-white',
+          bg: signoff ? 'bg-primary text-white' : 'bg-green-800 text-white',
           icon: <ShieldCheck className="h-6 w-6" />,
           title: 'Automated checks passed',
           subtitle: 'Verify these automated findings before relying on them.',
@@ -44,7 +81,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
       case 'non-compliant':
       case 'fail':
         return {
-          bg: 'bg-status-non-compliant text-white',
+          bg: 'bg-red-800 text-white',
           icon: <XCircle className="h-6 w-6" />,
           title: 'Violations flagged',
           subtitle: `${violations.length} recorded violation(s); inspect the field findings below.`,
@@ -76,7 +113,6 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
             <p className="text-xs text-white/90">{banner.subtitle}</p>
             {signoff && <>
               {signoff.allDeclarationsRead && <p className="mt-2 font-bold">All Rule 6 declarations read. Pending officer sign-off.</p>}
-              {signoff.manualChecks.length > 0 && <p className="mt-2 text-sm">Manual checks: {signoff.manualChecks.join(' · ')}</p>}
             </>}
             {!signoff && reviewRequired && <p className="mt-1 text-sm font-semibold">AI review required. Check suggestions against the original photo.</p>}
           </div>
@@ -160,40 +196,18 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
           )}
         </div>
 
-        {/* Right Column: Field-by-Field Pass/Fail Checklist (7 cols) */}
-        <div className="lg:col-span-7 space-y-4">
-          <div className="rounded-2xl border border-border bg-surface p-5 space-y-4">
-            <h3 className="text-base font-bold text-text-primary">
-              Mandatory Declarations Checklist (Rule 6)
-            </h3>
-
-            <div className="space-y-2.5">
-              {[
-                ...['genericName', 'netQuantity', 'mrp', 'mfgDate', 'manufacturer', 'consumerCare']
-                  .map(name => getScanField(fields, name)),
-                ...fields.filter(field => !['genericName', 'netQuantity', 'mrp', 'mfgDate', 'manufacturer', 'consumerCare'].includes(field.fieldName)),
-              ].map((field, index) => (
-                <FieldStatusRow key={field.fieldName + index} title={label(field.fieldName)}
-                  ruleRef={field.ruleRef} status={field.status} ruleStatus={field.ruleStatus}
-                  extractedValue={field.value == null ? null : String(field.value)}
-                  reviewRequired={field.reviewRequired} aiSuggestion={field.aiSuggestion}
-                  source={field.source} readBy={field.readBy} effectiveStatus={field.effectiveStatus}
-                  mismatch={field.mismatch}
-                  isOwner={isOwner} confirmed={field.confirmed} reporting={reporting}
-                  onMismatch={onMismatch && field.readBy ? () => onMismatch(field.fieldName) : undefined}
-                  evidence={field.evidence}
-                  reason={field.reason} />
-              ))}
-            </div>
-          </div>
-
-          <FontCalibratorBox {...getFontMeasurement(fontField)}
-            isEstimated={estimatedValues.includes('fontSize')} />
-
-          {/* Rule 6(8) Veg/Non-Veg Visual Verification Box */}
-          {category === 'food' && (
-            <VegDotConfirmBox />
+        <div className="lg:col-span-7 space-y-4 min-w-0">
+          <p className="text-lg font-bold text-text-primary">
+            {count} {count === 1 ? 'declaration' : 'declarations'} read, {attention.length} {attention.length === 1 ? 'needs' : 'need'} attention
+          </p>
+          {group('Declarations read', read, 'No declarations read yet.')}
+          {group('Requires attention', attention, 'No outstanding declarations.')}
+          {group('Physical inspection', manual)}
+          {!manual.length && signoff?.manualChecks?.length > 0 && (
+            <p className="rounded-xl bg-blue-50 p-3 text-blue-900">Manual checks: {signoff.manualChecks.join(' · ')}</p>
           )}
+          {group('Photo quality', quality)}
+          {group('Other checks', other)}
 
           {/* User & Inspector Action Footer */}
           <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">

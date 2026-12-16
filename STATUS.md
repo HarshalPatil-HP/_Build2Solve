@@ -1,5 +1,11 @@
 ## Done and verified
 
+- `task/result-summary` groups Result readings, attention items and manual checks.
+  Exempt declarations count toward neither total. Technical evidence starts collapsed.
+  `npm run lint` (nine warnings), temporary `npm run build` and all seven frontend
+  verification scripts passed, including `node scripts/verifyScanRendering.mjs`.
+  Browser checks UNTESTED.
+
 `task/gemini-integration` is the final candidate. It has not merged into `main`.
 The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 

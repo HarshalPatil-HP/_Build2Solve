@@ -90,6 +90,38 @@ try {
   assert.doesNotMatch(html, />Confirm<|Automated checks passed|>pass</);
   assert.match(render({ ...recorded, isOwner: false }), /Confirmed by scan owner · not independently verified/);
   console.log('PASS: AI reading, manual checks, owner-only mismatch and legacy acknowledgement');
+  const grouped = render({
+    overallStatus: 'non-compliant',
+    signoff: { allDeclarationsRead: false, manualChecks: ['Placement'] },
+    fields: [
+      { ...suggestion, effectiveStatus: 'pass', readBy: 'ai', confidence: 84 },
+      { ...agreed, fieldName: 'genericName', value: 'Soap', readBy: 'both', effectiveStatus: 'pass' },
+      { fieldName: 'manufacturer', effectiveStatus: 'exempt', ruleStatus: 'exempt' },
+      { fieldName: 'mrp', effectiveStatus: 'fail', ruleStatus: 'fail', value: 'Rs 0' },
+      { fieldName: 'consumerCare', value: '1234567890', mismatch: true, effectiveStatus: 'needs-review' },
+      { fieldName: 'mfgDate', value: '01/2026', aiSuggestion: '02/2026', effectiveStatus: 'needs-review' },
+      ...['fontSize', 'placement', 'gmLabel', 'vegNonVegDot', 'readability', 'misleadingWords']
+        .map(fieldName => ({ fieldName, effectiveStatus: 'needs-review' })),
+    ],
+  });
+  const visible = grouped.replace(/<details\b.*?<\/details>/gs, '');
+  const sections = [...visible.matchAll(/<section\b[^>]*><h3[^>]*>(.*?)<\/h3>(.*?)<\/section>/gs)];
+  const byTitle = Object.fromEntries(sections.map(([, title, body]) => [title, body]));
+  assert.match(grouped, /2 declarations read, 4 need attention/);
+  assert.match(byTitle['Declarations read'], /bg-green-50.*Soap.*Confirmed by 2 readers.*100g.*AI-read.*bg-slate-50.*Exempt/s);
+  assert.match(byTitle['Requires attention'], /bg-red-50.*MRP.*bg-amber-50.*Gemini and OCR disagree.*Mismatch reported.*Not found by OCR or AI\. Check the label\./s);
+  assert.equal((byTitle['Physical inspection'].match(/bg-blue-50/g) || []).length, 4);
+  assert.match(byTitle['Physical inspection'], /Numeral height.*Placement.*GM label.*Veg \/ non-veg/s);
+  assert.match(byTitle['Photo quality'], /Readability/);
+  assert.match(byTitle['Other checks'], /Misleading words/);
+  assert.equal(grouped.match(/<details\b/g).length, 13);
+  assert.doesNotMatch(grouped, /<details[^>]*\bopen\b/);
+  assert.doesNotMatch(visible, /NET WT 100g|Engine status|OCR confidence/);
+  assert.match(grouped, /OCR confidence: 84%/);
+  for (const result of [grouped, passed, mismatch]) {
+    assert.doesNotMatch(result.replace(/<[^>]+>/g, ''), /compliant/i);
+  }
+  console.log('PASS: declaration counts, five groups, row colours, collapsed evidence and verdict wording');
 } finally {
   await server.close();
 }
