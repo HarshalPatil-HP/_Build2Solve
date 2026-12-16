@@ -336,7 +336,7 @@ const getScanReport = async (user, scanId, format = 'pdf') => {
   const { scan } = await getScanById(user, scanId);
   const violations = await Violation.find({ scanId: scan._id });
 
-  const filter = { scanId: scan._id, format, templateVersion: 4 };
+  const filter = { scanId: scan._id, format, templateVersion: 5 };
   if (scan.confirmations?.length) {
     // Acknowledged reports have viewer-specific wording. Ignore older exports.
     filter.generatedBy = user.userId;

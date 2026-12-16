@@ -1,5 +1,10 @@
 ## Done and verified
 
+- Result and export verdicts follow visible failures. Stored status stays in collapsed details.
+  Offline `node scripts/verifyReports.js` passed 12 PDF/DOCX cases, including hidden
+  font failure and visible MRP failure. All seven frontend checks, temporary build
+  and lint (nine warnings) passed. Live rehearsal pending at commit time.
+
 - Result uses one inspection sheet with separate missing and disputed readings.
   Imported product defaults to No. The display follows the engine origin exemption.
   Offline core, verifyConfirm, verifyGeminiPipeline and verifyReports passed.

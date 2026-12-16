@@ -30,7 +30,6 @@ function content(scan, violations, viewerId) {
   for (const row of readings) {
     if (!fields.some(f => f.fieldName === row.fieldName)) fields.push(row);
   }
-  const verdict = { compliant: 'Automated checks passed', 'non-compliant': 'Violations flagged' };
   const notes = [];
   for (const row of readings) {
     const name = label(row.fieldName);
@@ -63,18 +62,19 @@ function content(scan, violations, viewerId) {
         estimated ? 'Estimated. Physical dimensions are required for precise measurement.' : ''].filter(Boolean).join(' '),
     ];
   });
+  // Use the exact result column printed by both export formats.
+  const failed = fields.filter((_, i) => rows[i][2] === 'fail');
   const declaration = field => FIELDS.includes(field.fieldName);
   // Missing evidence is listed for review; violations contain only stored findings with evidence.
-  const recorded = (violations || []).filter(visible).filter(v => !fields.some(f => f.fieldName === v.fieldName &&
-    (f.value == null || f.value === '')));
+  const recorded = failed.map(field => violations?.find(v => v.fieldName === field.fieldName) || field);
   return {
     id: String(scan._id || 'Unavailable'),
     product: [['Product', scan.productId?.name || 'Unavailable'], ['Category', scan.productId?.category || 'Unavailable'],
       ['Scan ID', String(scan._id || 'Unavailable')], ['Scan date', date(scan.createdAt)],
       ['Report date', new Date().toISOString()]],
     summary: [
-      'Stored verdict: ' + (verdict[scan.overallStatus] || 'Needs review'),
-      ...(signoff.allDeclarationsRead ? ['All Rule 6 declarations read. Pending officer sign-off.'] : []),
+      'Verdict: ' + (failed.length ? 'Violations flagged' : 'Needs review'),
+      ...(!failed.length && signoff.allDeclarationsRead ? ['All Rule 6 declarations read. Pending officer sign-off.'] : []),
       ...(signoff.manualChecks.length ? ['Manual checks: ' + signoff.manualChecks.join(', ')] : []),
       'Engine counts: ' + Object.entries(counts).map(([key, count]) => key + ' ' + count).join(' / '),
       'Warning, unknown and visual-verification statuses count as needs-review.', NOTICE, ...notes],
@@ -242,13 +242,13 @@ const generatePdf = async (scan, violations, generatedBy) => {
   const buffer = await buildPdfBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.pdf`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 4, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 5, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
 };
 const generateDocx = async (scan, violations, generatedBy) => {
   const generatedAt = new Date();
   const buffer = await buildDocxBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.docx`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 4, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 5, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
 };
 module.exports = { generatePdf, generateDocx, buildPdfBuffer, buildDocxBuffer };

@@ -59,14 +59,23 @@ try {
   assert.match(render({ fields: [{ fieldName: 'manufacturer', ruleStatus: 'exempt', aiSuggestion: 'Example' }] }), />Exempt</);
   console.log('PASS: only matching passing values show Confirmed by 2 readers; exemptions remain visible');
   assert.doesNotMatch(render({ reviewRequired: true }), /Automated checks passed/);
-  assert.match(render({ reviewRequired: true, overallStatus: 'non-compliant' }), /Violations flagged/);
-  assert.match(render({}), /Automated checks passed/);
+  const hidden = render({ overallStatus: 'non-compliant', fields: [
+    { fieldName: 'fontSize', effectiveStatus: 'fail', ruleStatus: 'fail', value: '1mm' },
+  ] });
+  assert.match(hidden, /Needs review/);
+  assert.match(hidden, /<details class="[^"]*"><summary[^>]*>Technical details<\/summary><p>Stored overallStatus: non-compliant/);
+  assert.doesNotMatch(hidden, /Violations flagged/);
+  const failed = render({ fields: [{ fieldName: 'mrp', value: 'Rs 0', effectiveStatus: 'fail', ruleStatus: 'fail' }] });
+  assert.match(failed, /Violations flagged.*MRP.*>fail</s);
+  assert.match(render({}), /Needs review/);
   assert.doesNotMatch(render({}), /AI suggestion, verify|AI review required/);
   console.log('PASS: Result shows quoted advice, suppresses green while pending and retains violations');
   const suggestion = { fieldName: 'netQuantity', aiSuggestion: '100g', evidence: { quote: 'NET WT 100g' },
     ruleStatus: 'needs-review', status: 'needs-review', reviewRequired: true };
   const owner = { isOwner: true, fields: [suggestion] };
-  const projected = { ...owner, fields: [{ ...suggestion, readBy: 'ai', effectiveStatus: 'pass' }],
+  const projected = { ...owner, fields: [{ ...suggestion, readBy: 'ai', effectiveStatus: 'pass' },
+      ...['manufacturer', 'countryOfOrigin'].map(fieldName => ({ fieldName, ruleStatus: 'exempt' })),
+      ...['mrp', 'genericName', 'mfgDate', 'consumerCare'].map(fieldName => ({ fieldName, value: 'Read', ruleStatus: 'pass' }))],
     signoff: { allDeclarationsRead: true, manualChecks: ['Placement'] } };
   const passed = render(projected);
   assert.match(passed, />Report mismatch</);
@@ -79,7 +88,9 @@ try {
   const mismatch = render({ ...projected, confirmations: [{ fieldName: 'netQuantity', type: 'mismatch' }],
     signoff: { allDeclarationsRead: false, manualChecks: [] } });
   assert.match(mismatch, /Mismatch reported/);
-  assert.doesNotMatch(mismatch, />pass<|>Report mismatch<|Confirmed by you|Pending officer/);
+  assert.doesNotMatch(mismatch, />Report mismatch<|Confirmed by you|Pending officer/);
+  assert.doesNotMatch(mismatch.match(/<article[^>]*>[^]*?Net quantity[^]*?<\/article>/)?.[0].split('Net quantity').at(-1), />pass</);
+  console.log('PASS: hidden font failure needs review, visible MRP failure flagged, complete declarations pending sign-off');
   assert.doesNotMatch(render(owner), />Confirm</);
   assert.doesNotMatch(render({ ...owner, isOwner: false }), />Confirm</);
   assert.doesNotMatch(render({ ...owner, fields: [agreed] }), />Confirm</);
@@ -115,12 +126,12 @@ try {
   assert.match(byTitle['Physical inspection'], /Placement.*GM label.*Veg \/ non-veg/s);
   assert.match(byTitle['Photo quality'], /Readability/);
   assert.match(byTitle['Other checks'], /Misleading words/);
-  assert.equal(grouped.match(/<details\b/g).length, 12);
+  assert.equal(grouped.match(/<details\b/g).length, 13);
   assert.doesNotMatch(grouped, /<details[^>]*\bopen\b/);
   assert.doesNotMatch(visible, /NET WT 100g|Engine status|OCR confidence/);
   assert.match(grouped, /OCR confidence: 84%/);
   for (const result of [grouped, passed, mismatch]) {
-    assert.doesNotMatch(result.replace(/<[^>]+>/g, ''), /compliant/i);
+    assert.doesNotMatch(result.replace(/<details\b.*?<\/details>/gs, '').replace(/<[^>]+>/g, ''), /compliant/i);
   }
   assert.match(byTitle['Not found on this photo'], /Country of origin.*Not printed or not read\. Check the label\./s);
   assert.doesNotMatch(grouped, /Numeral height|Rule 7|fontSize|Measurement unavailable/i);

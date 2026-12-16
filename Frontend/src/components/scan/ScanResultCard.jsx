@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import FieldStatusRow from './FieldStatusRow';
-import { ShieldCheck, AlertTriangle, XCircle, FileText, Download, AlertCircle, Lock, Building } from 'lucide-react';
+import { AlertTriangle, XCircle, FileText, Download, AlertCircle, Lock, Building } from 'lucide-react';
 import { fieldDisplayStatus, adaptScanResponse, groupDeclarations } from '../../services/scanAdapter';
 import ReportDownloadButton from '../../components/scan/ReportDownloadButton';
 import fieldLabels from '../../shared/scanFieldLabels.json';
@@ -32,7 +32,6 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
     images = [],
     fields = [],
     productName, category,
-    violations = [],
     supplementaryMetadata = {},
   } = adaptScanResponse(scanData);
 
@@ -61,37 +60,21 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
     );
   }
 
-  const getStatusBanner = () => {
-    // Keep confirmed violations visible even when another field needs review.
-    switch (!signoff && reviewRequired && overallStatus === 'compliant' ? 'needs-review' : overallStatus) {
-      case 'compliant':
-      case 'pass':
-        return {
-          bg: signoff ? 'bg-primary text-white' : 'bg-green-800 text-white',
-          icon: <ShieldCheck className="h-6 w-6" />,
-          title: 'Automated checks passed',
-          subtitle: 'Verify these automated findings before relying on them.',
-        };
-      case 'non-compliant':
-      case 'fail':
-        return {
-          bg: 'bg-red-800 text-white',
-          icon: <XCircle className="h-6 w-6" />,
-          title: 'Violations flagged',
-          subtitle: `${violations.length} recorded violation(s); inspect the field findings below.`,
-        };
-      case 'needs-review':
-      default:
-        return {
-          bg: 'bg-slate-800 text-white',
-          icon: <AlertTriangle className="h-6 w-6" />,
-          title: 'Manual Visual Review Required',
-          subtitle: 'Certain label declarations require visual verification or physical dimensions.',
-        };
-    }
+  // Count exactly the badges rendered by group(), including legacy results.
+  const visible = [...read, ...missing, ...checking, ...manual, ...quality, ...other];
+  const failures = visible.filter(row => (row.displayStatus ?? readingStatus(row)) === 'fail');
+  const allRead = attention === 0 && read.some(row => row.displayStatus === 'pass');
+  const banner = failures.length ? {
+    bg: 'bg-red-800 text-white',
+    icon: <XCircle className="h-6 w-6" />,
+    title: 'Violations flagged',
+    subtitle: failures.map(row => label(row.fieldName)).join(' · '),
+  } : {
+    bg: 'bg-slate-800 text-white',
+    icon: <AlertTriangle className="h-6 w-6" />,
+    title: 'Needs review',
+    subtitle: allRead ? 'All Rule 6 declarations read. Pending officer sign-off.' : 'Check the outstanding declarations against the label.',
   };
-
-  const banner = getStatusBanner();
 
   return (
     <div className="bg-surface font-sans">
@@ -105,9 +88,10 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
           <div>
             <h2 className="text-xl font-extrabold">{banner.title}</h2>
             <p className="text-xs text-white/90">{banner.subtitle}</p>
-            {signoff && <>
-              {signoff.allDeclarationsRead && <p className="mt-2 font-bold">All Rule 6 declarations read. Pending officer sign-off.</p>}
-            </>}
+            <details className="mt-2 text-xs">
+              <summary className="cursor-pointer">Technical details</summary>
+              <p>Stored overallStatus: {scanData.data?.overallStatus ?? scanData.overallStatus ?? scanData.scan?.overallStatus ?? overallStatus}</p>
+            </details>
             {!signoff && reviewRequired && <p className="mt-1 text-sm font-semibold">AI review required. Check suggestions against the original photo.</p>}
           </div>
         </div>

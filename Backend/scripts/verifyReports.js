@@ -22,8 +22,17 @@ async function main() {
   };
   let fetches = 0;
   for (const name of ['exemptions', 'unavailable-font', 'failing-image', 'suggestion-only', 'disagreement', 'agreement',
-    'confirmed-owner', 'confirmed-viewer', 'mismatch', 'all-read']) {
+    'confirmed-owner', 'confirmed-viewer', 'mismatch', 'all-read', 'hidden-font-fail', 'visible-mrp-fail']) {
     const scan = { ...base, imageUrls: name === 'failing-image' ? ['https://example.invalid/image.png'] : [] };
+    if (name === 'hidden-font-fail' || name === 'visible-mrp-fail') {
+      const hidden = name === 'hidden-font-fail';
+      scan.overallStatus = hidden ? 'non-compliant' : 'needs-review';
+      scan.analysis = { ...base.analysis, fields: base.analysis.fields.map(field =>
+        field.fieldName === (hidden ? 'fontSize' : 'mrp')
+          ? { ...field, value: hidden ? '1mm' : 'Rs 0', status: 'fail', reason: 'Mock failed check' }
+          : field) };
+      scan.analysis.fields.push({ fieldName: 'genericName', value: null, status: 'needs-review' });
+    }
     const advice = name === 'suggestion-only' || name === 'disagreement';
     if (name === 'agreement') {
       const qty = { fieldName: 'netQuantity', value: '94g', status: 'pass', ruleStatus: 'pass', ruleReference: 'Rule 6(c)' };
@@ -86,6 +95,11 @@ async function main() {
       else assert(text.includes('Not detected'));
       assert.doesNotMatch(text, /Rule[s]?\s*7\b|Numeral height|fontSize|Measurement unavailable/i);
       const unwrapped = text.replace(/\s+/g, ' ');
+      const flagged = name === 'visible-mrp-fail';
+      assert.equal(unwrapped.includes('Verdict: Violations flagged'), flagged);
+      assert.equal(unwrapped.includes('Verdict: Needs review'), !flagged);
+      if (flagged) assert(unwrapped.includes('Rs 0') && unwrapped.includes('Mock failed check'));
+      if (name === 'hidden-font-fail') assert(!unwrapped.includes('Mock failed check'));
       assert.equal(unwrapped.includes('Confirmed by 2 readers'), name === 'agreement');
       if (name === 'exemptions') assert(unwrapped.includes('Not found by OCR or AI. Check the label.'));
       assert.equal(unwrapped.includes('Mismatch reported'), name === 'mismatch');
