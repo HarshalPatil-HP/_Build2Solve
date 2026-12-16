@@ -50,16 +50,21 @@ function reading(field, scan) {
   }
   const hasValue = typeof value === 'string' && value.trim();
   const hasSuggestion = typeof aiSuggestion === 'string' && aiSuggestion.trim();
+  // Applicability is decided by the engine, independently of a reader finding text.
+  const mismatch = scan.confirmations?.some(c => c.type === 'mismatch' && c.fieldName === fieldName);
+  const readBy = source === 'both' ? 'both' : hasSuggestion && !hasValue && source !== 'tesseract'
+    ? 'ai' : hasValue || source === 'tesseract' ? 'ocr' : null;
+  const result = { readBy, mismatch: !!mismatch, effectiveStatus: review };
+  if (ruleStatus === 'exempt') {
+    return { ...result, effectiveStatus: 'exempt',
+      ...(fieldName === 'countryOfOrigin' ? { reason: 'Not applicable (domestic product)' } : {}) };
+  }
   if (!hasValue && !hasSuggestion) {
     return { readBy: null, effectiveStatus: review, reason: 'Not found by OCR or AI. Check the label.' };
   }
-  const mismatch = scan.confirmations?.some(c => c.type === 'mismatch' && c.fieldName === fieldName);
-  const readBy = source === 'both' ? 'both' : aiSuggestion && !value && source !== 'tesseract' ? 'ai' : value || source === 'tesseract' ? 'ocr' : null;
-  const result = { readBy, mismatch: !!mismatch, effectiveStatus: review };
   if (mismatch) return result;
   if (ruleStatus === 'fail') return { ...result, effectiveStatus: 'fail' };
   if ((readBy === 'ocr' && aiSuggestion) || (source === 'both' && (!value || field.reviewRequired))) return result;
-  if (ruleStatus === 'exempt') return { ...result, effectiveStatus: 'exempt' };
   // OCR-only rows have no provider quote, including after a timeout.
   if (readBy === 'ocr') {
     if (ruleStatus !== 'pass' || field.reviewRequired || !hasValue) return result;
@@ -90,7 +95,7 @@ function projectReadings(scan) {
   })).map(field => ({ ...field, ...reading(field, scan) }));
   const statuses = FIELDS.map(name => fields.find(f => f.fieldName === name)?.effectiveStatus);
   const allDeclarationsRead = statuses.includes('pass') && statuses.every(s => s === 'pass' || s === 'exempt');
-  const manualChecks = fields.filter(f => !FIELDS.includes(f.fieldName) && f.effectiveStatus === 'needs-review')
+  const manualChecks = fields.filter(f => f.fieldName !== 'fontSize' && !FIELDS.includes(f.fieldName) && f.effectiveStatus === 'needs-review')
     .map(f => labels[f.fieldName] || f.fieldName);
   return { fields, signoff: { allDeclarationsRead, manualChecks } };
 }

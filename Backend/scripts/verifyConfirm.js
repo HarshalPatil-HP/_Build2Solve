@@ -68,6 +68,19 @@ async function main() {
     fieldName, aiSuggestion, source: 'gemini', evidence: { quote, imageIndex: 0 },
     value: null, status: 'needs-review', ruleStatus: 'needs-review',
   });
+  const domestic = { fieldName: 'countryOfOrigin', ruleStatus: 'exempt', value: null };
+  const maker = { ...ai('manufacturer','GITS','Manufactured by GITS'), ruleStatus: 'exempt' };
+  const projected = projectReadings({ contractFields: [domestic, maker,
+    { fieldName: 'fontSize', ruleStatus: 'needs-review' }] });
+  assert.equal(projected.fields[0].effectiveStatus, 'exempt');
+  assert.equal(projected.fields[0].reason, 'Not applicable (domestic product)');
+  assert.equal(projected.fields[1].effectiveStatus, 'exempt');
+  assert.equal(projected.fields[1].readBy, 'ai');
+  assert.equal(projected.fields[1].aiSuggestion, 'GITS');
+  assert.deepEqual(projected.signoff.manualChecks, []);
+  const imported = { ...domestic, ruleStatus: 'needs-review' };
+  assert.equal(projectReadings({ contractFields: [imported] }).fields[0].effectiveStatus, 'needs-review');
+  console.log('PASS: domestic exemption, missing imported origin, exempt AI manufacturer, no font manual check');
   const qty = ai(fieldName, '100g', 'NET WT. 100g');
   const company = 'PepsiCo India Holdings Pvt. Ltd.';
   const marketed = ai('manufacturer', company, 'MARKETED BY: PepsiCo India Holdings Pvt. Ltd.');
