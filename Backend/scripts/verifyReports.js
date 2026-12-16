@@ -50,12 +50,20 @@ async function main() {
       if (value) scan.analysis = { ...base.analysis, fields: base.analysis.fields.map(row =>
         row.fieldName === 'mrp' ? { ...row, value, status: 'pass', reason: 'Detected' } : row) };
     }
+    if (name === 'exemptions') {
+      scan.contractFields = [...base.analysis.fields, { fieldName: 'countryOfOrigin', ruleStatus: 'exempt' }];
+      scan.contractFields[0] = { ...scan.contractFields[0], aiSuggestion: 'GITS', source: 'gemini',
+        evidence: { quote: 'Manufactured by GITS', imageIndex: 0 } };
+    }
+    if (name === 'unavailable-font') {
+      scan.contractFields = [...base.analysis.fields, { fieldName: 'countryOfOrigin', ruleStatus: 'needs-review' }];
+    }
     const options = { fetchImage: async () => { fetches++; throw new Error('Mock fetch failure'); } };
     options.viewerId = name === 'confirmed-owner' ? 'owner' : 'viewer';
     const pdf = path.join(folder, name + '.pdf');
     const docx = path.join(folder, name + '.docx');
-    fs.writeFileSync(pdf, await buildPdfBuffer(scan, [], options));
-    fs.writeFileSync(docx, await buildDocxBuffer(scan, [], options));
+    fs.writeFileSync(pdf, await buildPdfBuffer(scan, [{ fieldName: 'fontSize', reason: 'Rule 7' }], options));
+    fs.writeFileSync(docx, await buildDocxBuffer(scan, [{ fieldName: 'fontSize', reason: 'Rule 7' }], options));
     const pdfText = execFileSync('python', ['-c', 'from pypdf import PdfReader;import sys;print(chr(32).join(p.extract_text() for p in PdfReader(sys.argv[1]).pages))', pdf], { encoding: 'utf8', env: { ...process.env, PYTHONIOENCODING: 'utf-8' } });
     const { unzipSync, strFromU8 } = require('fflate');
     const entries = unzipSync(fs.readFileSync(docx));
@@ -76,13 +84,21 @@ async function main() {
       assert(text.includes('Evidence unavailable'));
       if (name === 'all-read') assert(text.includes('100g') && !text.includes('Not detected'));
       else assert(text.includes('Not detected'));
-      assert(text.includes('Estimated'));
+      assert.doesNotMatch(text, /Rule[s]?\s*7\b|Numeral height|fontSize|Measurement unavailable/i);
       const unwrapped = text.replace(/\s+/g, ' ');
       assert.equal(unwrapped.includes('Confirmed by 2 readers'), name === 'agreement');
       if (name === 'exemptions') assert(unwrapped.includes('Not found by OCR or AI. Check the label.'));
       assert.equal(unwrapped.includes('Mismatch reported'), name === 'mismatch');
       assert.equal(unwrapped.includes('All Rule 6 declarations read. Pending officer sign-off.'), name === 'all-read');
-      if (name === 'all-read') assert(unwrapped.includes('Manual checks: Numeral height'));
+      if (name === 'all-read') assert(!unwrapped.includes('Manual checks:'));
+      if (name === 'exemptions') {
+        assert(unwrapped.includes('Not applicable (domestic product)'));
+        assert(unwrapped.includes('AI-read: GITS'));
+      }
+      if (name === 'unavailable-font') {
+        assert(unwrapped.includes('Country of origin'));
+        assert(!unwrapped.includes('domestic product'));
+      }
       if (name === 'agreement') assert(unwrapped.includes('NET WT 94g'));
       assert.equal(unwrapped.includes('Confirmed by you · not independently verified'), name === 'confirmed-owner');
       assert.equal(unwrapped.includes('Confirmed by scan owner · not independently verified'), name === 'confirmed-viewer');
@@ -96,7 +112,6 @@ async function main() {
         if (name === 'disagreement') assert(unwrapped.includes('Rs 75'));
       }
       assert(unwrapped.includes('Manufacturer / packer'));
-      assert(unwrapped.includes('Numeral height (Rule 7)'));
       assert(text.includes('customField'));
       assert(text.includes('Mock exemption'));
       assert(text.includes('Missing declarations are listed under Findings requiring review'));

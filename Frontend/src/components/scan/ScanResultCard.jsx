@@ -1,16 +1,15 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import FieldStatusRow from './FieldStatusRow';
-import FontCalibratorBox from './FontCalibratorBox';
 import { ShieldCheck, AlertTriangle, XCircle, FileText, Download, AlertCircle, Lock, Building } from 'lucide-react';
-import { fieldDisplayStatus, adaptScanResponse, getScanField, getFontMeasurement } from '../../services/scanAdapter';
+import { fieldDisplayStatus, adaptScanResponse, groupDeclarations } from '../../services/scanAdapter';
 import ReportDownloadButton from '../../components/scan/ReportDownloadButton';
 import fieldLabels from '../../shared/scanFieldLabels.json';
 
 const label = name => Object.hasOwn(fieldLabels, name) ? fieldLabels[name] : name;
 
 const declarations = ['genericName', 'netQuantity', 'mrp', 'mfgDate', 'manufacturer', 'consumerCare', 'countryOfOrigin'];
-const physical = ['fontSize', 'placement', 'gmLabel', 'vegNonVegDot'];
+const physical = ['placement', 'gmLabel', 'vegNonVegDot'];
 
 // Older responses have no effectiveStatus. Keep unresolved advice under review.
 function readingStatus(field) {
@@ -32,36 +31,31 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
     reviewRequired, signoff,
     images = [],
     fields = [],
-    estimatedValues = [],
+    productName, category,
     violations = [],
     supplementaryMetadata = {},
   } = adaptScanResponse(scanData);
 
-  const rows = declarations.map(name => getScanField(fields, name));
-  const read = rows.filter(row => ['pass', 'exempt'].includes(readingStatus(row)));
-  const attention = rows.filter(row => !read.includes(row));
-  const count = read.filter(row => readingStatus(row) === 'pass').length;
+  const { read, missing, checking, count, attention } = groupDeclarations(fields);
+  const manualLabels = signoff?.manualChecks?.filter(name => !/fontSize|numeral height|rule 7\b/i.test(name)) || [];
   const manual = fields.filter(row => physical.includes(row.fieldName));
   const quality = fields.filter(row => row.fieldName === 'readability');
-  const other = fields.filter(row => !declarations.includes(row.fieldName) && !manual.includes(row) && !quality.includes(row));
+  const other = fields.filter(row => row.fieldName !== 'fontSize' && !declarations.includes(row.fieldName) && !manual.includes(row) && !quality.includes(row));
 
   function group(title, items, empty) {
     if (!items.length && !empty) return null;
     return (
-      <section className="space-y-2 rounded-2xl border border-border bg-surface p-4">
-        <h3 className="font-bold text-text-primary">{title}</h3>
+      <section className="mt-6 divide-y divide-border">
+        <h3 className="pb-2 text-xs font-bold uppercase tracking-wider text-text-secondary">{title}</h3>
         {!items.length && <p className="text-sm text-text-secondary">{empty}</p>}
         {items.map(field => (
           <FieldStatusRow key={field.fieldName} {...field} title={label(field.fieldName)}
-            displayStatus={readingStatus(field)} manual={manual.includes(field)}
+            category={category} displayStatus={field.displayStatus ?? readingStatus(field)} manual={manual.includes(field)}
             declaration={declarations.includes(field.fieldName)}
             extractedValue={field.value == null ? null : String(field.value)}
             isOwner={isOwner} reporting={reporting}
-            onMismatch={onMismatch && field.readBy && declarations.includes(field.fieldName)
-              ? () => onMismatch(field.fieldName) : undefined}>
-            {field.fieldName === 'fontSize' && <FontCalibratorBox {...getFontMeasurement(field)}
-              isEstimated={estimatedValues.includes('fontSize')} />}
-          </FieldStatusRow>
+            onMismatch={onMismatch && !field.domestic && field.readBy && declarations.includes(field.fieldName)
+              ? () => onMismatch(field.fieldName) : undefined} />
         ))}
       </section>
     );
@@ -89,7 +83,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
       case 'needs-review':
       default:
         return {
-          bg: 'bg-status-needs-review text-white',
+          bg: 'bg-slate-800 text-white',
           icon: <AlertTriangle className="h-6 w-6" />,
           title: 'Manual Visual Review Required',
           subtitle: 'Certain label declarations require visual verification or physical dimensions.',
@@ -100,10 +94,10 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
   const banner = getStatusBanner();
 
   return (
-    <div className="space-y-6 font-sans">
-      <h1 className="text-xl font-extrabold text-primary">SahiScan | सही स्कैन</h1>
+    <div className="bg-surface font-sans">
+
       {/* Top Banner */}
-      <div className={`rounded-2xl p-6 shadow-md flex items-center justify-between gap-4 ${banner.bg}`}>
+      <div className={`px-5 py-4 flex flex-wrap items-center justify-between gap-4 ${banner.bg}`}>
         <div className="flex items-center gap-4">
           <div className="rounded-xl bg-white/20 p-3 backdrop-blur-xs">
             {banner.icon}
@@ -118,12 +112,12 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
           </div>
         </div>
 
-        <div className="hidden sm:flex items-center gap-2">
+        <div className="flex items-center gap-2">
           <ReportDownloadButton scanId={scanId} format="pdf"
             className="flex items-center gap-1.5 rounded-lg bg-white/20 hover:bg-white/30 px-3 py-2 text-xs font-bold backdrop-blur-xs transition-colors"
           >
             <Download className="h-4 w-4" />
-            <span>PDF Docket</span>
+            <span>PDF</span>
           </ReportDownloadButton>
           <ReportDownloadButton scanId={scanId} format="docx"
             className="flex items-center gap-1.5 rounded-lg bg-white/20 hover:bg-white/30 px-3 py-2 text-xs font-bold backdrop-blur-xs transition-colors"
@@ -134,19 +128,19 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 lg:divide-x divide-border">
         {/* Left Column: Label Image Viewer (5 cols) */}
-        <div className="lg:col-span-5 space-y-4">
-          <div className="rounded-2xl border border-border bg-surface p-4 space-y-3">
+        <div className="lg:col-span-5 min-w-0 lg:sticky lg:top-20 self-start space-y-4">
+          <div className="p-5 space-y-3">
             <h3 className="text-sm font-bold text-text-primary flex items-center justify-between">
-              <span>Evidence Image Docket</span>
+              <span>Label photo</span>
               <span className="text-xs font-normal text-text-secondary">
-                {images.length} panel(s)
+                {images.length ? (activeImageIdx + 1) + ' / ' + images.length : '—'}
               </span>
             </h3>
 
             {/* Main Preview */}
-            <div className="relative aspect-4/3 w-full overflow-hidden rounded-xl border border-border bg-black/5">
+            <div className="relative aspect-square w-full overflow-hidden bg-slate-50">
               {images.length > 0 ? (
                 <img
                   src={typeof images[activeImageIdx] === 'string' ? images[activeImageIdx] : images[activeImageIdx]?.url}
@@ -181,7 +175,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
 
           {/* FSSAI Supplementary Info Box */}
           {supplementaryMetadata?.fssaiLicenseNumbers?.length > 0 && (
-            <div className="rounded-2xl border border-border bg-blue-50/50 p-4 space-y-2">
+            <div className="px-5 pb-4 space-y-2">
               <div className="flex items-center gap-2 text-primary font-bold text-xs">
                 <Building className="h-4 w-4" />
                 <span>Supplementary FSSAI Food License Data</span>
@@ -196,36 +190,22 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
           )}
         </div>
 
-        <div className="lg:col-span-7 space-y-4 min-w-0">
-          <p className="text-lg font-bold text-text-primary">
-            {count} {count === 1 ? 'declaration' : 'declarations'} read, {attention.length} {attention.length === 1 ? 'needs' : 'need'} attention
+        <div className="lg:col-span-7 min-w-0 p-5 lg:p-7">
+          <h1 className="text-2xl font-bold text-text-primary break-words">{productName || 'Label inspection'}</h1>
+          <p className="mt-1 text-sm font-semibold text-text-secondary">
+            {count} {count === 1 ? 'declaration' : 'declarations'} read, {attention} {attention === 1 ? 'needs' : 'need'} attention
           </p>
           {group('Declarations read', read, 'No declarations read yet.')}
-          {group('Requires attention', attention, 'No outstanding declarations.')}
+          {group('Not found on this photo', missing)}
+          {group('Needs checking', checking)}
           {group('Physical inspection', manual)}
-          {!manual.length && signoff?.manualChecks?.length > 0 && (
-            <p className="rounded-xl bg-blue-50 p-3 text-blue-900">Manual checks: {signoff.manualChecks.join(' · ')}</p>
+          {!manual.length && manualLabels.length > 0 && (
+            <p className="rounded-xl bg-blue-50 p-3 text-blue-900">Manual checks: {manualLabels.join(' · ')}</p>
           )}
           {group('Photo quality', quality)}
           {group('Other checks', other)}
 
-          {/* User & Inspector Action Footer */}
-          <div className="flex flex-col sm:flex-row items-center justify-between gap-3 pt-2">
-            <div className="flex gap-2 w-full sm:w-auto">
-              <ReportDownloadButton scanId={scanId} format="pdf"
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-4 py-2.5 text-xs font-bold text-text-primary hover:bg-bg transition-colors"
-              >
-                <Download className="h-4 w-4 text-primary" />
-                <span>PDF Docket</span>
-              </ReportDownloadButton>
-              <ReportDownloadButton scanId={scanId} format="docx"
-                className="flex-1 sm:flex-none flex items-center justify-center gap-1.5 rounded-lg border border-border bg-surface px-4 py-2.5 text-xs font-bold text-text-primary hover:bg-bg transition-colors"
-              >
-                <FileText className="h-4 w-4 text-primary" />
-                <span>DOCX Docket</span>
-              </ReportDownloadButton>
-            </div>
-
+          <div className="mt-3 flex gap-3">
             {role === 'user' && overallStatus === 'non-compliant' && onFileComplaint && (
               <button
                 type="button"

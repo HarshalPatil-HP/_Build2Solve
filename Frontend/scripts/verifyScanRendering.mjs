@@ -9,6 +9,7 @@ const server = await createServer({ server: { middlewareMode: true }, appType: '
 try {
   const { default: Page } = await server.ssrLoadModule('/src/pages/scan/ScanPage.jsx');
   const page = renderToStaticMarkup(createElement(MemoryRouter, null, createElement(Page)));
+  assert.match(page, /Imported product.*name="isImported"[^>]*checked=""[^>]*value="false".*No.*value="true".*Yes/s);
   assert.doesNotMatch(page, /name="useAi"/);
   assert.match(page, /Scan with Gemini and OCR/);
   assert.match(page, /Scanning sends all label photos to Google Gemini/);
@@ -109,19 +110,31 @@ try {
   const byTitle = Object.fromEntries(sections.map(([, title, body]) => [title, body]));
   assert.match(grouped, /2 declarations read, 4 need attention/);
   assert.match(byTitle['Declarations read'], /bg-green-50.*Soap.*Confirmed by 2 readers.*100g.*AI-read.*bg-slate-50.*Exempt/s);
-  assert.match(byTitle['Requires attention'], /bg-red-50.*MRP.*bg-amber-50.*Gemini and OCR disagree.*Mismatch reported.*Not found by OCR or AI\. Check the label\./s);
-  assert.equal((byTitle['Physical inspection'].match(/bg-blue-50/g) || []).length, 4);
-  assert.match(byTitle['Physical inspection'], /Numeral height.*Placement.*GM label.*Veg \/ non-veg/s);
+  assert.match(byTitle['Needs checking'], /MRP.*bg-red-50.*bg-amber-50.*Gemini and OCR disagree.*Mismatch reported/s);
+  assert.equal((byTitle['Physical inspection'].match(/bg-blue-50/g) || []).length, 3);
+  assert.match(byTitle['Physical inspection'], /Placement.*GM label.*Veg \/ non-veg/s);
   assert.match(byTitle['Photo quality'], /Readability/);
   assert.match(byTitle['Other checks'], /Misleading words/);
-  assert.equal(grouped.match(/<details\b/g).length, 13);
+  assert.equal(grouped.match(/<details\b/g).length, 12);
   assert.doesNotMatch(grouped, /<details[^>]*\bopen\b/);
   assert.doesNotMatch(visible, /NET WT 100g|Engine status|OCR confidence/);
   assert.match(grouped, /OCR confidence: 84%/);
   for (const result of [grouped, passed, mismatch]) {
     assert.doesNotMatch(result.replace(/<[^>]+>/g, ''), /compliant/i);
   }
-  console.log('PASS: declaration counts, five groups, row colours, collapsed evidence and verdict wording');
+  assert.match(byTitle['Not found on this photo'], /Country of origin.*Not printed or not read\. Check the label\./s);
+  assert.doesNotMatch(grouped, /Numeral height|Rule 7|fontSize|Measurement unavailable/i);
+  const domestic = render({ product: { category: 'food' }, fields: [
+    { ...suggestion, effectiveStatus: 'pass', readBy: 'ai', reason: 'Not detected in this photo' },
+    { fieldName: 'manufacturer', readBy: 'ai', aiSuggestion: 'GITS', ruleStatus: 'exempt', effectiveStatus: 'exempt' },
+    { fieldName: 'countryOfOrigin', ruleStatus: 'exempt', effectiveStatus: 'needs-review' },
+  ], signoff: { manualChecks: ['Numeral height (Rule 7)'] } });
+  assert.match(domestic, /2 declarations read, 4 need attention/);
+  assert.match(domestic, /Exempt for food.*GITS.*AI-read.*Not applicable \(domestic product\)/s);
+  assert.doesNotMatch(domestic.replace(/<details\b.*?<\/details>/gs, ''), /Not detected in this photo|Rule 7|Numeral height/);
+  assert.match(domestic, /<details[^>]*>.*Not detected in this photo.*<\/details>/s);
+  assert.doesNotMatch(domestic.split('Not found on this photo')[1], /Country of origin/);
+  console.log('PASS: domestic excluded, exempt manufacturer read, missing origin separated, no Rule 7, collapsed OCR reason');
 } finally {
   await server.close();
 }

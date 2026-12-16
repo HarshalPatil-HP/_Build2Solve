@@ -52,7 +52,9 @@ The scan pipeline uses Tesseract. Gemini is a standalone experiment and does not
 
 - OCR can miss declarations or misread digits (for example, 94g as 949g). Check the photo even when a field passes.
 - Missing declarations and low readability require review. Neither alone establishes a violation.
-- The gate checks for readable text. `isLabel` remains unknown, and Rule 7 font height is an estimate.
+- The gate checks for readable text. `isLabel` remains unknown, and the result is advisory.
+- Numeral height (Rule 7) is not assessed; it needs physical measurement.
+  This applies to the displayed inspection and exports. The engine still computes an estimate that may affect the stored verdict.
 - Use JPEG or PNG. The scan API does not support WebP.
 - The first PDF export can fail. Retry once and record any recurring error.
 

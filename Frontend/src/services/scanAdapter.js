@@ -37,7 +37,8 @@ export function adaptScanResponse(response) {
     signoff: data.signoff,
     isOwner: data.isOwner === true,
     overallStatus: normalizeOverallStatus(data.overallStatus ?? legacy.overallStatus),
-    category: legacy.productId?.category ?? legacy.category ?? null,
+    productName: data.product?.name ?? legacy.productId?.name ?? legacy.productName,
+    category: data.product?.category ?? legacy.productId?.category ?? legacy.category ?? null,
     images: (Array.isArray(data.images) ? data.images : legacy.imageUrls ?? [])
       .map((image, imageIndex) => typeof image === 'string' ? { url: image, imageIndex } : image),
     fields,
@@ -63,4 +64,26 @@ export function scanErrorMessage(error) {
   return error?.code === 'UNREADABLE_OR_NON_LABEL_IMAGE'
     ? 'Not enough readable text was found. Upload a clear, well-lit photo of the label and try again.'
     : error?.message || 'Scan failed. Please check your connection and try again.';
+}
+
+// Use the engine's origin exemption. Missing legacy metadata does not prove domestic origin.
+export function groupDeclarations(fields) {
+  const names = ['genericName', 'netQuantity', 'mrp', 'mfgDate', 'manufacturer', 'consumerCare', 'countryOfOrigin'];
+  const read = [], missing = [], checking = [];
+  let count = 0;
+  for (const name of names) {
+    const field = getScanField(fields, name);
+    const exempt = field.ruleStatus === 'exempt' || field.effectiveStatus === 'exempt';
+    const domestic = name === 'countryOfOrigin' && exempt;
+    const hasValue = Boolean(field.value || field.aiSuggestion);
+    const status = exempt ? 'exempt' : field.mismatch || !hasValue ? 'needs-review'
+      : field.effectiveStatus || (field.reviewRequired ? 'needs-review' : fieldDisplayStatus(field.ruleStatus));
+    const row = { ...field, domestic, displayStatus: status };
+    if (exempt || status === 'pass') {
+      read.push(row);
+      if (!domestic && hasValue && !field.mismatch) count++;
+    } else if (!hasValue && !field.mismatch) missing.push(row);
+    else checking.push(row);
+  }
+  return { read, missing, checking, count, attention: missing.length + checking.length };
 }

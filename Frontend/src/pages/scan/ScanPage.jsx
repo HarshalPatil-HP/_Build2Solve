@@ -137,6 +137,18 @@ export default function ScanPage() {
 
           </div>
 
+          <fieldset className="flex flex-wrap items-center gap-4 text-sm">
+            <legend className="float-left mr-4 font-semibold">Imported product</legend>
+            {[false, true].map(imported => (
+              <label key={String(imported)} className="flex cursor-pointer items-center gap-2">
+                <input type="radio" name="isImported" value={String(imported)}
+                  checked={metadata.isImported === imported}
+                  onChange={() => setMetadata(prev => ({ ...prev, isImported: imported }))} />
+                {imported ? 'Yes' : 'No'}
+              </label>
+            ))}
+          </fieldset>
+
           {/* Optional Package Metadata Toggle */}
           <div className="border-t border-border pt-4">
             <button
@@ -144,7 +156,7 @@ export default function ScanPage() {
               onClick={() => setShowMetadata(!showMetadata)}
               className="flex items-center justify-between w-full text-left text-xs font-bold text-primary hover:underline py-1"
             >
-              <span>Optional Calibration Details (Improves Rule 7 Font Size Accuracy)</span>
+              <span>Optional package dimensions</span>
               {showMetadata ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
             </button>
 
@@ -180,19 +192,7 @@ export default function ScanPage() {
                   />
                 </div>
 
-                <div className="sm:col-span-2 flex items-center gap-2 pt-1">
-                  <input
-                    type="checkbox"
-                    id="isImported"
-                    name="isImported"
-                    checked={metadata.isImported}
-                    onChange={handleMetadataChange}
-                    className="h-4 w-4 rounded border-border text-primary focus:ring-primary"
-                  />
-                  <label htmlFor="isImported" className="font-semibold text-text-primary">
-                    Imported Commodity (Enforces Rule 6(1)(aa) Country of Origin Declaration)
-                  </label>
-                </div>
+
               </div>
             )}
           </div>

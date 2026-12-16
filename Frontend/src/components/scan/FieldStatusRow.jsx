@@ -9,9 +9,9 @@ const colors = {
   manual: 'bg-blue-50 border-blue-200 text-blue-900',
 };
 
-export default function FieldStatusRow({ fieldName, title, ruleRef, ruleStatus, extractedValue, reason, confidence,
+export default function FieldStatusRow({ fieldName, category, domestic, title, ruleRef, ruleStatus, extractedValue, reason, confidence,
   reviewRequired, aiSuggestion, evidence, source, status, readBy, effectiveStatus, mismatch, confirmed,
-  isOwner, onMismatch, reporting, displayStatus, manual, declaration, children }) {
+  isOwner, onMismatch, reporting, displayStatus, manual, declaration }) {
   const technicalValue = manual || fieldName === 'readability';
   const result = displayStatus ?? fieldDisplayStatus(ruleStatus);
   const tone = manual && result === 'needs-review' ? 'manual' : result;
@@ -22,26 +22,29 @@ export default function FieldStatusRow({ fieldName, title, ruleRef, ruleStatus, 
 
   function shortReason() {
     if (mismatch) return 'Mismatch reported. Check the label.';
-    if (result === 'fail' || result === 'exempt') return reason;
+    if (result === 'exempt') return !category && !domestic ? reason : null;
+    if (result === 'fail') return reason;
     if (tone !== 'needs-review') return null;
     if (!declaration) return reason;
     if (aiSuggestion && extractedValue) return 'Gemini and OCR disagree. Check the photo.';
     if (aiSuggestion) return 'Only Gemini read this value. Check the photo.';
-    if (!extractedValue) return 'Not found by OCR or AI. Check the label.';
+    if (!extractedValue) return 'Not printed or not read. Check the label.';
     return 'Check the reading against the label.';
   }
   const message = shortReason();
+  const exemption = domestic ? 'Not applicable (domestic product)' : category ? 'Exempt for ' + category : 'Exempt';
+  const statusText = tone === 'exempt' ? exemption : tone === 'manual' ? 'Manual check' : tone;
   return (
-    <article className={`space-y-1 rounded-xl border p-3 text-sm break-words ${colors[tone]}`}>
+    <article className="py-3 text-sm text-text-primary break-words">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h4 className="font-semibold">{title}</h4>
-        <span className="text-xs font-bold">{tone === 'exempt' ? 'Exempt' : tone === 'manual' ? 'Manual check' : tone}</span>
+        <span className={`rounded px-2 py-0.5 text-xs font-semibold ${colors[tone]}`}>{statusText}</span>
       </div>
       {extractedValue && !technicalValue && <p>{aiSuggestion && 'OCR: '}{extractedValue}</p>}
       {aiSuggestion && <p className="font-semibold">{aiSuggestion}</p>}
-      {badge && <span className="inline-block rounded bg-white/80 px-2 py-1 text-xs font-semibold">{badge}</span>}
-      {message && <p>{message}</p>}
-      <details className="text-xs">
+      {badge && <span className="text-xs font-semibold text-primary">{badge}</span>}
+      {message && <p className="text-text-secondary">{message}</p>}
+      <details className="mt-1 text-xs text-text-secondary">
         <summary className="cursor-pointer py-1 font-semibold">Technical details</summary>
         <p>Engine status: {ruleStatus || 'unknown'} · Contract status: {status || 'unknown'}</p>
         {ruleRef && <p>{ruleRef}</p>}
@@ -54,12 +57,11 @@ export default function FieldStatusRow({ fieldName, title, ruleRef, ruleStatus, 
         </blockquote>}
         {confirmed && <p>{isOwner ? 'Confirmed by you · not independently verified'
           : 'Confirmed by scan owner · not independently verified'}</p>}
-        {children}
       </details>
       {isOwner && onMismatch && !mismatch && (
         <button type="button" disabled={reporting} onClick={onMismatch}
           aria-label={`Report mismatch for ${title}`}
-          className="text-xs font-semibold underline disabled:opacity-50">
+          className="text-xs text-text-secondary underline disabled:opacity-50">
           Report mismatch
         </button>
       )}
@@ -73,7 +75,8 @@ FieldStatusRow.propTypes = {
   manual: PropTypes.bool,
   declaration: PropTypes.bool,
   confidence: PropTypes.number,
-  children: PropTypes.node,
+  category: PropTypes.string,
+  domestic: PropTypes.bool,
   effectiveStatus: PropTypes.string,
   readBy: PropTypes.string,
   mismatch: PropTypes.bool,

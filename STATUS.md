@@ -1,7 +1,13 @@
 ## Done and verified
 
+- Result uses one inspection sheet with separate missing and disputed readings.
+  Imported product defaults to No. The display follows the engine origin exemption.
+  Offline core, verifyConfirm, verifyGeminiPipeline and verifyReports passed.
+  The ten report fixtures check PDF and DOCX for omitted numeral height.
+  Browser and live checks UNTESTED.
+
 - `task/result-summary` groups Result readings, attention items and manual checks.
-  Exempt declarations count toward neither total. Technical evidence starts collapsed.
+  Domestic origin is excluded. A read exempt value counts as a reading only. Technical evidence starts collapsed.
   `npm run lint` (nine warnings), temporary `npm run build` and all seven frontend
   verification scripts passed, including `node scripts/verifyScanRendering.mjs`.
   Browser checks UNTESTED.
@@ -54,7 +60,9 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 - Atlas contains test scans and one older scan incorrectly marked compliant.
 - OCR misses the consumer care details in `test1.jpg`. Generic names often go undetected.
 - OCR missed the printed 94g and read 949g in the recorded offline sample. Untrusted quantity and font evidence require review.
-- Rule 7 uses estimated scale; isLabel is unknown. The gate rejects unreadable text and can accept unrelated images with text.
+- Numeral height (Rule 7) is not assessed; it needs physical measurement.
+  The engine still computes an estimate that can affect the stored verdict.
+- isLabel is unknown. The gate rejects unreadable text and can accept unrelated images with text.
 - History search and status filter apply to the current page. The API supports JPEG and PNG, not WebP.
 - The first PDF export can fail. The cause is unconfirmed.
 - Scan latency varies. The earlier browser Network Error was not reproduced; its cause remains unconfirmed.

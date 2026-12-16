@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fieldDisplayStatus } from '../src/services/scanAdapter.js';
+import { groupDeclarations, fieldDisplayStatus } from '../src/services/scanAdapter.js';
 import { adaptScanResponse, getScanField, getFontMeasurement, normalizeFieldStatus, scanErrorMessage } from '../src/services/scanAdapter.js';
 
 for (const status of [undefined, null, '', 'unknown', 'exempt', 'warning', 'needs_review']) {
@@ -47,3 +47,19 @@ for (const value of [null, '94g']) {
   assert.deepEqual(result.fields[0].evidence, evidence);
 }
 console.log('PASS: suggestion-only, disagreement and absent advice preserve OCR and engine verdict');
+
+const summary = ruleStatus => groupDeclarations(adaptScanResponse({ fields: [
+  { fieldName: 'countryOfOrigin', ruleStatus },
+  { fieldName: 'manufacturer', ruleStatus: 'exempt', aiSuggestion: 'GITS', readBy: 'ai' },
+  { fieldName: 'fontSize', value: '1mm' },
+] }).fields);
+const local = summary('exempt');
+assert.equal(local.count, 1);
+assert.equal(local.attention, 5);
+assert.equal(local.read.find(f => f.fieldName === 'manufacturer').displayStatus, 'exempt');
+assert(local.read.some(f => f.domestic));
+const imported = summary('needs-review');
+assert.equal(imported.attention, 6);
+assert(imported.missing.some(f => f.fieldName === 'countryOfOrigin'));
+assert(!imported.read.some(f => f.fieldName === 'fontSize'));
+console.log('PASS: domestic origin excluded, imported origin required, exempt value counted once');

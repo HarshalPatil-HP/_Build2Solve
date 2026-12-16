@@ -19,8 +19,11 @@ const status = field => field.ruleStatus || field.status || 'needs-review';
 const HEADERS = ['Field', 'Reading', 'Reading status', 'Rule', 'Remarks'];
 
 function content(scan, violations, viewerId) {
-  const { fields: readings, signoff } = projectReadings(scan);
-  const fields = (scan.analysis?.fields || []).map(field => {
+  // Keep stored findings intact. Only the export excludes physical height measurements.
+  const visible = field => field.fieldName !== 'fontSize';
+  const { fields: projected, signoff } = projectReadings(scan);
+  const readings = projected.filter(visible);
+  const fields = (scan.analysis?.fields || []).filter(visible).map(field => {
     const row = readings.find(f => f.fieldName === field.fieldName);
     return row?.reason ? { ...field, reason: row.reason } : field;
   });
@@ -42,7 +45,7 @@ function content(scan, violations, viewerId) {
     if (row.mismatch) notes.push(name + ' — Mismatch reported');
   }
   for (const entry of scan.confirmations || []) {
-    if (entry.type === 'mismatch') continue;
+    if (!visible(entry) || entry.type === 'mismatch') continue;
     const who = viewerId && String(viewerId) === String(entry.confirmedBy) ? 'you' : 'scan owner';
     notes.push(label(entry.fieldName) + ' — Confirmed by ' + who + ' · not independently verified: ' +
       entry.value + ' — “' + entry.quote + '”');
@@ -54,15 +57,15 @@ function content(scan, violations, viewerId) {
     const value = field.value || row?.aiSuggestion;
     const estimated = field.estimated || scan.analysis?.estimatedValues?.includes(field.fieldName);
     return [
-      label(field.fieldName), value || (field.fieldName === 'fontSize' ? 'Measurement unavailable' : 'Not detected'),
+      label(field.fieldName), value || (row?.effectiveStatus === 'exempt' ? '—' : 'Not detected'),
       row?.effectiveStatus || 'needs-review', field.ruleRef || field.ruleReference || 'Unavailable',
-      ['Engine result: ' + status(field), field.reason,
+      ['Engine result: ' + status(field), row?.readBy === 'ai' && row.effectiveStatus === 'pass' ? '' : field.reason,
         estimated ? 'Estimated. Physical dimensions are required for precise measurement.' : ''].filter(Boolean).join(' '),
     ];
   });
   const declaration = field => FIELDS.includes(field.fieldName);
   // Missing evidence is listed for review; violations contain only stored findings with evidence.
-  const recorded = (violations || []).filter(v => !fields.some(f => f.fieldName === v.fieldName &&
+  const recorded = (violations || []).filter(visible).filter(v => !fields.some(f => f.fieldName === v.fieldName &&
     (f.value == null || f.value === '')));
   return {
     id: String(scan._id || 'Unavailable'),
@@ -79,7 +82,7 @@ function content(scan, violations, viewerId) {
     checks: rows.filter((_, i) => !declaration(fields[i])),
     findings: [...fields.filter((_, i) => rows[i][2] === 'needs-review').map(f => label(f.fieldName) + ' — ' + (f.reason || 'Verification required'))],
     violations: recorded.map(v => label(v.fieldName) + ' — ' + (v.reason || 'Stored violation')),
-    exemptions: scan.analysis?.exemptionsApplied || [],
+    exemptions: (scan.analysis?.exemptionsApplied || []).filter(note => !/fontSize|numeral height|rule\s*7\b/i.test(note)),
   };
 }
 
@@ -142,7 +145,7 @@ async function buildPdfBuffer(scan, violations, { fetchImage = fetch, viewerId }
   heading('2. Automated summary');
   data.summary.forEach(line => doc.text(line));
   heading('3. Rule 6 declarations'); table(HEADERS, data.declarations, [85, 90, 65, 60, 193]);
-  heading('4. Rules 7, 8, 9 and other checks'); table(HEADERS, data.checks, [85, 90, 65, 60, 193]);
+  heading('4. Rules 8, 9 and other checks'); table(HEADERS, data.checks, [85, 90, 65, 60, 193]);
   for (const [title, lines, empty] of [
     ['5. Findings requiring review', data.findings, 'No recorded review findings'],
     ['6. Violations', data.violations, 'No recorded violations'],
@@ -204,7 +207,7 @@ async function buildDocxBuffer(scan, violations, { fetchImage = fetch, viewerId 
   heading('1. Product details'); table(['Detail', 'Value'], data.product);
   heading('2. Automated summary'); children.push(...data.summary.map(para));
   heading('3. Rule 6 declarations'); table(HEADERS, data.declarations);
-  heading('4. Rules 7, 8, 9 and other checks'); table(HEADERS, data.checks);
+  heading('4. Rules 8, 9 and other checks'); table(HEADERS, data.checks);
   for (const [title, lines, empty] of [
     ['5. Findings requiring review', data.findings, 'No recorded review findings'],
     ['6. Violations', data.violations, 'No recorded violations'],
@@ -239,13 +242,13 @@ const generatePdf = async (scan, violations, generatedBy) => {
   const buffer = await buildPdfBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.pdf`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 3, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 4, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
 };
 const generateDocx = async (scan, violations, generatedBy) => {
   const generatedAt = new Date();
   const buffer = await buildDocxBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.docx`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 3, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 4, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
 };
 module.exports = { generatePdf, generateDocx, buildPdfBuffer, buildDocxBuffer };
