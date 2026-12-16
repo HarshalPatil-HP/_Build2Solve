@@ -3,11 +3,12 @@ import { CheckCircle2, XCircle, AlertTriangle } from 'lucide-react';
 import { fieldDisplayStatus } from '../../services/scanAdapter';
 
 export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedValue, reason, isEstimated,
-  reviewRequired, aiSuggestion, evidence, source, status, confirmed, isOwner, onConfirm, confirming }) {
-  const matched = source === 'both' && ruleStatus === 'pass' && status === 'pass' &&
-    extractedValue && !reviewRequired && !aiSuggestion;
+  reviewRequired, aiSuggestion, evidence, source, status, readBy, effectiveStatus, mismatch, confirmed, isOwner, onMismatch, reporting }) {
+  const matched = readBy === 'both' || (!effectiveStatus && source === 'both' && ruleStatus === 'pass' && status === 'pass' &&
+    extractedValue && !reviewRequired && !aiSuggestion);
   const getStatusBadge = () => {
-    switch (reviewRequired && !['exempt', 'fail'].includes(ruleStatus) ? 'needs-review' : fieldDisplayStatus(ruleStatus)) {
+    const legacy = reviewRequired && !['exempt', 'fail'].includes(ruleStatus) ? 'needs-review' : ruleStatus;
+    switch (fieldDisplayStatus(mismatch ? 'needs-review' : effectiveStatus ?? legacy)) {
       case 'exempt':
         return {
           bg: 'bg-slate-50 text-slate-700 border-slate-200',
@@ -59,38 +60,33 @@ export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedVa
           <span className="font-sans text-[11px] text-text-secondary/70">{aiSuggestion ? 'OCR reading: ' : 'Extracted: '}</span>
           {extractedValue ? `"${extractedValue}"` : <span className="italic text-text-secondary/50">Not detected</span>}
         </p>}
-        {matched && <p className="text-xs font-semibold text-status-compliant">
-          Confirmed by 2 readers · Gemini and OCR agree on this value
-        </p>}
-
-        {reason && (!aiSuggestion || extractedValue || ruleStatus !== 'needs-review') && (
-          <p className="text-xs text-text-secondary/90 leading-normal">
-            {reason}
-          </p>
-        )}
-        {reviewRequired && (
-          <div className="mt-2 rounded-lg bg-amber-50 p-3 text-xs text-amber-950 break-words">
-            {aiSuggestion ? <>
-              <span className="inline-block rounded bg-amber-200 px-2 py-1 font-semibold">
-                {confirmed ? (isOwner ? 'Confirmed by you · not independently verified'
-                  : 'Confirmed by scan owner · not independently verified') : 'AI suggestion, verify'}
-              </span>
+        {effectiveStatus && <p className="text-xs">Engine result: {ruleStatus || 'unknown'}</p>}
+        {reason && <p className="text-xs text-text-secondary">{reason}</p>}
+        {(matched || aiSuggestion) && (
+          <div className="rounded-lg bg-slate-50 p-2 text-xs break-words">
+            <span className="rounded bg-indigo-100 px-2 py-1 font-semibold">
+              {matched ? 'Confirmed by 2 readers' : readBy === 'ai' ? 'AI-read' : 'AI suggestion, verify'}
+            </span>
+            {aiSuggestion && <>
               <p className="my-1 text-sm font-semibold">{aiSuggestion}</p>
-              <p>{extractedValue ? 'Gemini and OCR disagree. Check the photo.' : 'Only Gemini read this value. Check the photo.'}</p>
-              {evidence?.quote && <blockquote className="whitespace-pre-wrap">
-                {Number.isInteger(evidence.imageIndex) && <span>Panel {evidence.imageIndex + 1} · </span>}
-                “{evidence.quote}”
-              </blockquote>}
-              {isOwner && !confirmed && evidence?.quote && onConfirm && (
-                <button type="button" disabled={confirming} onClick={onConfirm}
-                  aria-label={`Confirm ${title}`}
-                  className="mt-2 rounded-lg bg-primary px-3 py-2 font-semibold text-white disabled:opacity-50">
-                  Confirm
-                </button>
-              )}
-            </> : 'AI review required'}
+              {extractedValue ? 'Gemini and OCR disagree. Check the photo.' : 'Only Gemini read this value. Check the photo.'}
+            </>}
+            {evidence?.quote && <blockquote className="whitespace-pre-wrap">
+              {Number.isInteger(evidence.imageIndex) && <span>Panel {evidence.imageIndex + 1} · </span>}
+              “{evidence.quote}”
+            </blockquote>}
           </div>
         )}
+        {confirmed && <p className="text-xs">{isOwner ? 'Confirmed by you · not independently verified'
+          : 'Confirmed by scan owner · not independently verified'}</p>}
+        {mismatch ? <p className="text-sm font-semibold">Mismatch reported</p> :
+          isOwner && onMismatch && (
+            <button type="button" disabled={reporting} onClick={onMismatch}
+              aria-label={`Report mismatch for ${title}`}
+              className="text-sm font-semibold text-primary underline disabled:opacity-50">
+              Report mismatch
+            </button>
+          )}
       </div>
 
       <div className="shrink-0 flex items-center">
@@ -104,10 +100,13 @@ export default function FieldStatusRow({ title, ruleRef, ruleStatus, extractedVa
 }
 
 FieldStatusRow.propTypes = {
+  effectiveStatus: PropTypes.string,
+  readBy: PropTypes.string,
+  mismatch: PropTypes.bool,
   confirmed: PropTypes.bool,
   isOwner: PropTypes.bool,
-  confirming: PropTypes.bool,
-  onConfirm: PropTypes.func,
+  reporting: PropTypes.bool,
+  onMismatch: PropTypes.func,
   title: PropTypes.string.isRequired,
   ruleRef: PropTypes.string,
   status: PropTypes.string.isRequired,

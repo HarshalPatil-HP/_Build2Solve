@@ -15,21 +15,21 @@ export default function ScanResultPage() {
   const [scan, setScan] = useState(location.state?.scan || null);
   const [loading, setLoading] = useState(!location.state?.scan);
   const [error, setError] = useState(null);
-  const [confirming, setConfirming] = useState(false);
-  const [confirmError, setConfirmError] = useState(null);
+  const [reporting, setReporting] = useState(false);
+  const [mismatchError, setMismatchError] = useState(null);
 
-  const confirm = async fieldName => {
-    setConfirming(true);
-    setConfirmError(null);
+  const reportMismatch = async fieldName => {
+    setReporting(true);
+    setMismatchError(null);
     try {
-      const response = await scanService.confirmSuggestion(id, fieldName);
+      const response = await scanService.reportMismatch(id, fieldName);
       const updated = response.data ?? response;
-      // Replace the original upload snapshot so refresh retains the acknowledgement.
+      // Replace the original upload snapshot so refresh retains the mismatch.
       navigate(location.pathname, { replace: true, state: { scan: updated } });
     } catch {
-      setConfirmError('Could not record confirmation. Please try again.');
+      setMismatchError('Could not record mismatch. Please try again.');
     } finally {
-      setConfirming(false);
+      setReporting(false);
     }
   };
 
@@ -103,10 +103,10 @@ export default function ScanResultPage() {
         </span>
       </div>
 
-      {confirmError && <p role="alert" className="text-red-700">{confirmError}</p>}
+      {mismatchError && <p role="alert" className="text-red-700">{mismatchError}</p>}
       <ScanResultCard
-        onConfirm={confirm}
-        confirming={confirming}
+        onMismatch={reportMismatch}
+        reporting={reporting}
         scanData={scan}
         role={role}
       />

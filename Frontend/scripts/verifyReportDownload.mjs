@@ -20,11 +20,11 @@ try {
   console.log('PASS: report request includes auth, returns file URL, and blocks undefined IDs');
   client.defaults.adapter = async config => {
     assert.equal(config.method, 'post');
-    assert.equal(config.url, '/scans/0123456789abcdef01234567/confirm');
+    assert.equal(config.url, '/scans/0123456789abcdef01234567/mismatch');
     assert.deepEqual(JSON.parse(config.data), { fieldName: 'netQuantity' });
-    return { data: { data: { confirmations: [{ fieldName: 'netQuantity' }] } }, status: 200, headers: {}, config };
+    return { data: { data: { mismatchs: [{ fieldName: 'netQuantity' }] } }, status: 200, headers: {}, config };
   };
-  const reply = await scanService.confirmSuggestion('0123456789abcdef01234567', 'netQuantity');
-  assert.equal(reply.data.confirmations[0].fieldName, 'netQuantity');
-  console.log('PASS: confirmation POST sends field name only');
+  const reply = await scanService.reportMismatch('0123456789abcdef01234567', 'netQuantity');
+  assert.equal(reply.data.mismatchs[0].fieldName, 'netQuantity');
+  console.log('PASS: mismatch POST sends field name only');
 } finally { await server.close(); }

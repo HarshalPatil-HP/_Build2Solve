@@ -22,17 +22,27 @@ async function main() {
   };
   let fetches = 0;
   for (const name of ['exemptions', 'unavailable-font', 'failing-image', 'suggestion-only', 'disagreement', 'agreement',
-    'confirmed-owner', 'confirmed-viewer']) {
+    'confirmed-owner', 'confirmed-viewer', 'mismatch', 'all-read']) {
     const scan = { ...base, imageUrls: name === 'failing-image' ? ['https://example.invalid/image.png'] : [] };
     const advice = name === 'suggestion-only' || name === 'disagreement';
     if (name === 'agreement') {
       const qty = { fieldName: 'netQuantity', value: '94g', status: 'pass', ruleStatus: 'pass', ruleReference: 'Rule 6(c)' };
       scan.analysis = { ...base.analysis, fields: [...base.analysis.fields, qty] };
-      scan.contractFields = [{ ...qty, source: 'both', reviewRequired: false }];
+      scan.contractFields = [{ ...qty, source: 'both', evidence: { quote: 'NET WT 94g', imageIndex: 0 }, reviewRequired: false }];
     }
     const confirmed = name.startsWith('confirmed-');
     if (confirmed) scan.confirmations = [{ fieldName: 'mrp', value: '85.00', quote: 'MRP Rs 85.00', confirmedBy: 'owner' }];
-    if (advice || confirmed) {
+    if (name === 'all-read') {
+      scan.contractFields = [
+        ['netQuantity','100g','NET WT. 100g'], ['mrp','85','MRP 85'], ['manufacturer','ABC','Packed by ABC'],
+        ['genericName','Soap','Generic name Soap'], ['countryOfOrigin','India','Made in India'],
+        ['consumerCare','1800224020','Call 1800224020'], ['mfgDate','09/2026','MFG 09/2026'],
+      ].map(([fieldName, aiSuggestion, quote]) => ({ fieldName, aiSuggestion, ruleStatus: 'needs-review',
+        evidence: { quote, imageIndex: 0 } }));
+      scan.contractFields.push(base.analysis.fields[2]);
+    }
+    if (name === 'mismatch') scan.confirmations = [{ type: 'mismatch', fieldName: 'mrp' }];
+    if (advice || confirmed || name === 'mismatch') {
       scan.reviewRequired = true;
       const value = name === 'disagreement' ? 'Rs 75' : null;
       scan.contractFields = [{ fieldName: 'mrp', value, reviewRequired: true,
@@ -64,17 +74,21 @@ async function main() {
         assert(text.includes(heading), heading + ' missing from ' + file);
       }
       assert(text.includes('Evidence unavailable'));
-      assert(text.includes('Not detected'));
+      if (name === 'all-read') assert(text.includes('100g') && !text.includes('Not detected'));
+      else assert(text.includes('Not detected'));
       assert(text.includes('Estimated'));
       const unwrapped = text.replace(/\s+/g, ' ');
       assert.equal(unwrapped.includes('Confirmed by 2 readers'), name === 'agreement');
-      assert.equal(unwrapped.includes('AI review required'), advice || confirmed);
+      assert.equal(unwrapped.includes('Mismatch reported'), name === 'mismatch');
+      assert.equal(unwrapped.includes('All Rule 6 declarations read. Pending officer sign-off.'), name === 'all-read');
+      if (name === 'all-read') assert(unwrapped.includes('Manual checks: Numeral height'));
+      if (name === 'agreement') assert(unwrapped.includes('NET WT 94g'));
       assert.equal(unwrapped.includes('Confirmed by you · not independently verified'), name === 'confirmed-owner');
       assert.equal(unwrapped.includes('Confirmed by scan owner · not independently verified'), name === 'confirmed-viewer');
       if (confirmed) assert(unwrapped.includes('MRP Rs 85.00'));
-      assert.equal(unwrapped.includes('AI suggestion, verify'), advice);
+      assert(!/verified by AI|\bcompliant\b/i.test(unwrapped));
       if (advice) {
-        assert(unwrapped.includes('AI suggestion, verify: 85.00'));
+        assert(unwrapped.includes(name === 'disagreement' ? 'Readers disagree: 85.00' : 'AI-read: 85.00'));
         assert(unwrapped.includes('Panel 2'));
         assert(unwrapped.includes('MRP Rs 85.00'));
         assert(unwrapped.includes('No recorded violations'));

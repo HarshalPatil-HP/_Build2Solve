@@ -23,7 +23,8 @@ export function adaptScanResponse(response) {
     const reviewRequired = field.reviewRequired === true || Boolean(aiSuggestion);
     return {
       ...field, value: field.value ?? null, aiSuggestion, reviewRequired,
-      confirmed: confirmations.some(entry => entry.fieldName === field.fieldName),
+      mismatch: field.mismatch || confirmations.some(entry => entry.type === 'mismatch' && entry.fieldName === field.fieldName),
+      confirmed: confirmations.some(entry => entry.type !== 'mismatch' && entry.fieldName === field.fieldName),
       evidence: field.evidence ?? null,
       status: reviewRequired ? 'needs-review' : normalizeFieldStatus(field.status),
       ruleStatus: field.ruleStatus ?? null,
@@ -33,6 +34,7 @@ export function adaptScanResponse(response) {
   });
   return {
     scanId: data.scanId ?? legacy._id ?? legacy.id ?? null,
+    signoff: data.signoff,
     isOwner: data.isOwner === true,
     overallStatus: normalizeOverallStatus(data.overallStatus ?? legacy.overallStatus),
     category: legacy.productId?.category ?? legacy.category ?? null,

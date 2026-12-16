@@ -10,7 +10,7 @@ import fieldLabels from '../../shared/scanFieldLabels.json';
 
 const label = name => Object.hasOwn(fieldLabels, name) ? fieldLabels[name] : name;
 
-export default function ScanResultCard({ scanData, role, onFileComplaint, onLockCase, onConfirm, confirming }) {
+export default function ScanResultCard({ scanData, role, onFileComplaint, onLockCase, onMismatch, reporting }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
 
   if (!scanData) return null;
@@ -19,7 +19,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
     scanId,
     isOwner,
     overallStatus,
-    reviewRequired,
+    reviewRequired, signoff,
     category,
     images = [],
     fields = [],
@@ -32,11 +32,11 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
 
   const getStatusBanner = () => {
     // Keep confirmed violations visible even when another field needs review.
-    switch (reviewRequired && overallStatus === 'compliant' ? 'needs-review' : overallStatus) {
+    switch (!signoff && reviewRequired && overallStatus === 'compliant' ? 'needs-review' : overallStatus) {
       case 'compliant':
       case 'pass':
         return {
-          bg: 'bg-status-compliant text-white',
+          bg: signoff ? 'bg-primary text-white' : 'bg-status-compliant text-white',
           icon: <ShieldCheck className="h-6 w-6" />,
           title: 'Automated checks passed',
           subtitle: 'Verify these automated findings before relying on them.',
@@ -46,7 +46,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
         return {
           bg: 'bg-status-non-compliant text-white',
           icon: <XCircle className="h-6 w-6" />,
-          title: 'Statutory Non-Compliance Flagged',
+          title: 'Violations flagged',
           subtitle: `${violations.length} recorded violation(s); inspect the field findings below.`,
         };
       case 'needs-review':
@@ -74,7 +74,11 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
           <div>
             <h2 className="text-xl font-extrabold">{banner.title}</h2>
             <p className="text-xs text-white/90">{banner.subtitle}</p>
-            {reviewRequired && <p className="mt-1 text-sm font-semibold">AI review required. Check suggestions against the original photo.</p>}
+            {signoff && <>
+              {signoff.allDeclarationsRead && <p className="mt-2 font-bold">All Rule 6 declarations read. Pending officer sign-off.</p>}
+              {signoff.manualChecks.length > 0 && <p className="mt-2 text-sm">Manual checks: {signoff.manualChecks.join(' · ')}</p>}
+            </>}
+            {!signoff && reviewRequired && <p className="mt-1 text-sm font-semibold">AI review required. Check suggestions against the original photo.</p>}
           </div>
         </div>
 
@@ -173,9 +177,10 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
                   ruleRef={field.ruleRef} status={field.status} ruleStatus={field.ruleStatus}
                   extractedValue={field.value == null ? null : String(field.value)}
                   reviewRequired={field.reviewRequired} aiSuggestion={field.aiSuggestion}
-                  source={field.source}
-                  isOwner={isOwner} confirmed={field.confirmed} confirming={confirming}
-                  onConfirm={onConfirm ? () => onConfirm(field.fieldName) : undefined}
+                  source={field.source} readBy={field.readBy} effectiveStatus={field.effectiveStatus}
+                  mismatch={field.mismatch}
+                  isOwner={isOwner} confirmed={field.confirmed} reporting={reporting}
+                  onMismatch={onMismatch && field.readBy ? () => onMismatch(field.fieldName) : undefined}
                   evidence={field.evidence}
                   reason={field.reason} />
               ))}
@@ -237,8 +242,8 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
 }
 
 ScanResultCard.propTypes = {
-  onConfirm: PropTypes.func,
-  confirming: PropTypes.bool,
+  onMismatch: PropTypes.func,
+  reporting: PropTypes.bool,
   scanData: PropTypes.object.isRequired,
   role: PropTypes.string,
   onFileComplaint: PropTypes.func,

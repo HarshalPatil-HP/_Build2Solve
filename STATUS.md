@@ -3,7 +3,16 @@
 `task/gemini-integration` is the final candidate. It has not merged into `main`.
 The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
-**Checked by the student live**
+**Officer review on `task/officer-signoff` — offline only**
+
+- `node scripts/verifyConfirm.js` checked readings, missing cues, disagreement,
+  owner-only mismatch, idempotence and unchanged verdicts.
+- `npm run test:core`, `node scripts/verifyGeminiPipeline.js` and
+  `node scripts/verifyReports.js` passed with offline fixtures.
+- Frontend lint (warnings), temporary build and all seven verify scripts passed.
+- A reading pass is evidence of extraction only. Officer approval remains pending.
+
+**Checked by the student live on earlier revisions**
 
 - On 16 Dec, the single-button Gits scan returned HTTP 201 in about 17 s.
   The backend logged `geminiStatus=ok`, 3 accepted fields and 3 suggestions.
@@ -28,7 +37,7 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
   Raising `GEMINI_TIMEOUT_MS` in the local `Backend/.env` allows more time for Gemini. It does not speed up Cloudinary.
 - Gemini failure or timeout silently falls back to Tesseract-only. Check `geminiStatus` in the `[scan timing]` log.
 - When configured, the app sends images to Google Gemini. The Scan button has a privacy notice.
-- Confirm only records an acknowledgement. It never changes a verdict.
+- Report mismatch replaces Confirm. Old acknowledgements remain readable. Neither changes a verdict.
 - Signup fails on `127.0.0.1`. Use `http://localhost:3000`.
 - Atlas contains test scans and one older scan incorrectly marked compliant.
 - OCR misses the consumer care details in `test1.jpg`. Generic names often go undetected.
@@ -40,11 +49,11 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
 ## Not yet done
 
-- UNTESTED on this revision: Gits suggestion display, confirmation after refresh and History, unchanged row status, updated PDF/DOCX wording and the e9sd result.
+- UNTESTED on this revision: Gits suggestion display, mismatch after refresh and History, unchanged verdict, updated PDF/DOCX wording and the e9sd result.
 - Merge into `main` and GitHub promotion are pending approval.
 
 ## Next steps
 
-1. Review the saved Gits suggestions. Refresh and reopen from History to check the confirmation badge and unchanged verdict.
+1. Review the saved Gits suggestions. Refresh and reopen from History to check the mismatch badge and unchanged verdict.
 2. Check both exports and compare the e9sd manufacturer and quantity against the photo.
 3. Review the evidence and rerun offline checks before approving promotion. Keep `task/extraction-report-fix` as the fallback.

@@ -1,3 +1,5 @@
+const { projectReadings } = require('./officerSignoff');
+const { FIELDS } = require('./fieldCompare');
 const path = require('node:path');
 const PDFDocument = require('pdfkit');
 const { Document, Packer, Paragraph, TextRun, HeadingLevel, Table, TableRow, TableCell,
@@ -14,37 +16,48 @@ const DISCLAIMER = 'AI findings are advisory and must be verified by an inspecto
 const label = name => Object.hasOwn(fieldLabels, name) ? fieldLabels[name] : name;
 const date = value => value && !Number.isNaN(new Date(value).getTime()) ? new Date(value).toISOString() : 'Unavailable';
 const status = field => field.ruleStatus || field.status || 'needs-review';
-const review = field => !['pass', 'exempt'].includes(status(field)) &&
-  (status(field) !== 'fail' || field.value == null || field.value === '');
-const HEADERS = ['Field', 'Extracted', 'Result', 'Rule', 'Remarks'];
+const HEADERS = ['Field', 'Reading', 'Reading status', 'Rule', 'Remarks'];
 
 function content(scan, violations, viewerId) {
-  const fields = scan.analysis?.fields || [];
-  // Keep advisory quotes separate from engine counts and violations.
-  const pending = (scan.contractFields || []).filter(f => f.reviewRequired || f.aiSuggestion);
-  const agreed = (scan.contractFields || []).filter(f => f.source === 'both' && f.value &&
-    f.status === 'pass' && f.ruleStatus === 'pass' && !f.reviewRequired && !f.aiSuggestion);
-  const suggestions = pending.map(f => {
-    const name = label(f.fieldName);
-    if (!f.aiSuggestion) return name + ' — AI review required';
-    const panel = Number.isInteger(f.evidence?.imageIndex) ? 'Panel ' + (f.evidence.imageIndex + 1) : 'Quote';
-    const quote = f.evidence?.quote ? ' — ' + panel + ' “' + f.evidence.quote + '”' : '';
-    const entry = scan.confirmations?.find(c => c.fieldName === f.fieldName);
-    if (!entry) return name + ' — AI suggestion, verify: ' + f.aiSuggestion + quote;
+  const { fields: readings, signoff } = projectReadings(scan);
+  const fields = [...(scan.analysis?.fields || [])];
+  for (const row of readings) {
+    if (!fields.some(f => f.fieldName === row.fieldName)) fields.push(row);
+  }
+  const verdict = { compliant: 'Automated checks passed', 'non-compliant': 'Violations flagged' };
+  const notes = [];
+  for (const row of readings) {
+    const name = label(row.fieldName);
+    const panel = row.evidence?.imageIndex;
+    const quote = row.evidence?.quote ? ' — ' + (Number.isInteger(panel) ? 'Panel ' + (panel + 1) : 'Quote') +
+      ' “' + row.evidence.quote + '”' : '';
+    if (row.readBy === 'both') notes.push(name + ' — Confirmed by 2 readers' + quote);
+    if (row.aiSuggestion) {
+      const badge = row.readBy === 'ai' ? 'AI-read' : 'Readers disagree';
+      notes.push(name + ' — ' + badge + ': ' + row.aiSuggestion + quote);
+    }
+    if (row.mismatch) notes.push(name + ' — Mismatch reported');
+  }
+  for (const entry of scan.confirmations || []) {
+    if (entry.type === 'mismatch') continue;
     const who = viewerId && String(viewerId) === String(entry.confirmedBy) ? 'you' : 'scan owner';
-    return name + ' — Confirmed by ' + who + ' · not independently verified: ' +
-      entry.value + ' — ' + panel + ' “' + entry.quote + '”';
-  });
+    notes.push(label(entry.fieldName) + ' — Confirmed by ' + who + ' · not independently verified: ' +
+      entry.value + ' — “' + entry.quote + '”');
+  }
   const counts = { pass: 0, 'needs-review': 0, exempt: 0, fail: 0 };
   fields.forEach(field => { const key = status(field); counts[key in counts ? key : 'needs-review']++; });
-  const rows = fields.map(field => [
-    label(field.fieldName), field.value == null || field.value === '' ? (field.fieldName === 'fontSize' ? 'Measurement unavailable' : 'Not detected') : String(field.value),
-    status(field), field.ruleRef || field.ruleReference || 'Unavailable',
-    [status(field) === 'pass' && agreed.some(f => f.fieldName === field.fieldName && f.value === field.value)
-      ? 'Confirmed by 2 readers' : '', field.reason, (field.estimated || scan.analysis?.estimatedValues?.includes(field.fieldName)) ?
-      'Estimated. Physical dimensions are required for precise measurement.' : ''].filter(Boolean).join(' '),
-  ]);
-  const declaration = field => /Rule 6(?:\b|\()/i.test(field.ruleRef || field.ruleReference || '');
+  const rows = fields.map(field => {
+    const row = readings.find(f => f.fieldName === field.fieldName);
+    const value = field.value || row?.aiSuggestion;
+    const estimated = field.estimated || scan.analysis?.estimatedValues?.includes(field.fieldName);
+    return [
+      label(field.fieldName), value || (field.fieldName === 'fontSize' ? 'Measurement unavailable' : 'Not detected'),
+      row?.effectiveStatus || 'needs-review', field.ruleRef || field.ruleReference || 'Unavailable',
+      ['Engine result: ' + status(field), field.reason,
+        estimated ? 'Estimated. Physical dimensions are required for precise measurement.' : ''].filter(Boolean).join(' '),
+    ];
+  });
+  const declaration = field => FIELDS.includes(field.fieldName);
   // Missing evidence is listed for review; violations contain only stored findings with evidence.
   const recorded = (violations || []).filter(v => !fields.some(f => f.fieldName === v.fieldName &&
     (f.value == null || f.value === '')));
@@ -54,13 +67,14 @@ function content(scan, violations, viewerId) {
       ['Scan ID', String(scan._id || 'Unavailable')], ['Scan date', date(scan.createdAt)],
       ['Report date', new Date().toISOString()]],
     summary: [
-      ...(scan.reviewRequired || pending.length ? ['AI review required. Check suggestions against the original photo.'] : []),
-      'Overall status: ' + (scan.overallStatus || 'needs-review'),
-      Object.entries(counts).map(([key, count]) => key + ' ' + count).join(' / '),
-      'Warning, unknown and visual-verification statuses count as needs-review.', NOTICE],
+      'Stored verdict: ' + (verdict[scan.overallStatus] || 'Needs review'),
+      ...(signoff.allDeclarationsRead ? ['All Rule 6 declarations read. Pending officer sign-off.'] : []),
+      ...(signoff.manualChecks.length ? ['Manual checks: ' + signoff.manualChecks.join(', ')] : []),
+      'Engine counts: ' + Object.entries(counts).map(([key, count]) => key + ' ' + count).join(' / '),
+      'Warning, unknown and visual-verification statuses count as needs-review.', NOTICE, ...notes],
     declarations: rows.filter((_, i) => declaration(fields[i])),
     checks: rows.filter((_, i) => !declaration(fields[i])),
-    findings: [...suggestions, ...fields.filter(review).map(f => label(f.fieldName) + ' — ' + (f.reason || 'Verification required'))],
+    findings: [...fields.filter((_, i) => rows[i][2] === 'needs-review').map(f => label(f.fieldName) + ' — ' + (f.reason || 'Verification required'))],
     violations: recorded.map(v => label(v.fieldName) + ' — ' + (v.reason || 'Stored violation')),
     exemptions: scan.analysis?.exemptionsApplied || [],
   };
@@ -222,13 +236,13 @@ const generatePdf = async (scan, violations, generatedBy) => {
   const buffer = await buildPdfBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.pdf`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 2, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
 };
 const generateDocx = async (scan, violations, generatedBy) => {
   const generatedAt = new Date();
   const buffer = await buildDocxBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.docx`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 2, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
 };
 module.exports = { generatePdf, generateDocx, buildPdfBuffer, buildDocxBuffer };

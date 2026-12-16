@@ -1,7 +1,7 @@
 import apiClient from './apiClient';
 
 export const scanService = {
-  confirmSuggestion: (id, fieldName) => apiClient.post(`/scans/${id}/confirm`, { fieldName }),
+  reportMismatch: (id, fieldName) => apiClient.post(`/scans/${id}/mismatch`, { fieldName }),
   getReportFile: async (scanId, format = 'pdf') => {
     if (!/^[a-f\d]{24}$/i.test(scanId || '')) throw new Error('Valid scan ID required.');
     if (!['pdf', 'docx'].includes(format)) throw new Error('Unsupported report format.');

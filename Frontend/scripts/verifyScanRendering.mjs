@@ -35,7 +35,7 @@ try {
   console.log('PASS: rendered unknown statuses need review; missing font stays unavailable; real measurements render');
   const { default: Card } = await server.ssrLoadModule('/src/components/scan/ScanResultCard.jsx');
   const render = data => renderToStaticMarkup(createElement(Card, {
-    role: 'user', onConfirm: () => {}, scanData: { overallStatus: 'compliant', ...data },
+    role: 'user', onMismatch: () => {}, scanData: { overallStatus: 'compliant', ...data },
   }));
   for (const value of [null, '94g']) {
     const html = render({ fields: [{ fieldName: 'netQuantity', value, ruleStatus: value ? 'pass' : null,
@@ -58,14 +58,28 @@ try {
   assert.match(render({ fields: [{ fieldName: 'manufacturer', ruleStatus: 'exempt', aiSuggestion: 'Example' }] }), />Exempt</);
   console.log('PASS: only matching passing values show Confirmed by 2 readers; exemptions remain visible');
   assert.doesNotMatch(render({ reviewRequired: true }), /Automated checks passed/);
-  assert.match(render({ reviewRequired: true, overallStatus: 'non-compliant' }), /Non-Compliance Flagged/);
+  assert.match(render({ reviewRequired: true, overallStatus: 'non-compliant' }), /Violations flagged/);
   assert.match(render({}), /Automated checks passed/);
   assert.doesNotMatch(render({}), /AI suggestion, verify|AI review required/);
   console.log('PASS: Result shows quoted advice, suppresses green while pending and retains violations');
   const suggestion = { fieldName: 'netQuantity', aiSuggestion: '100g', evidence: { quote: 'NET WT 100g' },
     ruleStatus: 'needs-review', status: 'needs-review', reviewRequired: true };
   const owner = { isOwner: true, fields: [suggestion] };
-  assert.match(render(owner), />Confirm</);
+  const projected = { ...owner, fields: [{ ...suggestion, readBy: 'ai', effectiveStatus: 'pass' }],
+    signoff: { allDeclarationsRead: true, manualChecks: ['Placement'] } };
+  const passed = render(projected);
+  assert.match(passed, />Report mismatch</);
+  assert.match(passed, /AI-read/);
+  assert.match(passed, />pass</);
+  assert.match(passed, /NET WT 100g/);
+  assert.match(passed, /All Rule 6 declarations read. Pending officer sign-off./);
+  assert.match(passed, /Manual checks: Placement/);
+  assert.doesNotMatch(render({ ...projected, isOwner: false }), />Report mismatch</);
+  const mismatch = render({ ...projected, confirmations: [{ fieldName: 'netQuantity', type: 'mismatch' }],
+    signoff: { allDeclarationsRead: false, manualChecks: [] } });
+  assert.match(mismatch, /Mismatch reported/);
+  assert.doesNotMatch(mismatch, />pass<|>Report mismatch<|Confirmed by you|Pending officer/);
+  assert.doesNotMatch(render(owner), />Confirm</);
   assert.doesNotMatch(render({ ...owner, isOwner: false }), />Confirm</);
   assert.doesNotMatch(render({ ...owner, fields: [agreed] }), />Confirm</);
   const recorded = { ...owner, confirmations: [{ fieldName: 'netQuantity', value: '100g', quote: 'NET WT 100g' }] };
@@ -75,7 +89,7 @@ try {
   assert.match(html, />needs-review</);
   assert.doesNotMatch(html, />Confirm<|Automated checks passed|>pass</);
   assert.match(render({ ...recorded, isOwner: false }), /Confirmed by scan owner · not independently verified/);
-  console.log('PASS: owner-only Confirm, acknowledgement and viewer wording preserve review');
+  console.log('PASS: AI reading, manual checks, owner-only mismatch and legacy acknowledgement');
 } finally {
   await server.close();
 }
