@@ -4,7 +4,7 @@ const { uploadImage } = require('../config/cloudinary');
 const { Scan, Product, Violation, User, Company, Report, Rule } = require('../models');
 const { ApiError, getImageDimensions } = require('../utils');
 const { getPagination, paginatedResponse } = require('../utils/pagination.util');
-const { runOcr } = require('./ocr.service');
+const { createOcrSession } = require('./ocr.service');
 const { extractFields } = require('./extraction.service');
 const { extractGemini } = require('./geminiExtractor');
 const { FIELDS, compareField } = require('./fieldCompare');
@@ -64,6 +64,7 @@ const createScan = async (req) => {
   const timings = { ocrMs: [], cloudinaryMs: null, rulesAndSaveMs: null,
     geminiStatus: 'skipped', geminiMs: null, geminiErrorClass: null, geminiHttpStatus: null,
     geminiAcceptedFieldCount: 0, geminiSuggestionCount: 0 };
+  const ocr = createOcrSession();
   let aiController;
   let aiStarted;
   try {
@@ -130,7 +131,7 @@ const createScan = async (req) => {
     if (!dimensions?.height) throw new ApiError(400, `Could not read dimensions for image ${imageIndex + 1}`, 'INVALID_IMAGE');
     copies.push(prepareUpload(file.buffer));
     const ocrStarted = Date.now();
-    const { rawText, blocks } = await runOcr(file.buffer);
+    const { rawText, blocks } = await ocr.read(file.buffer);
     timings.ocrMs.push(Date.now() - ocrStarted);
     // This catches blank or unreadable images, not unrelated images containing text.
     if (blocks.length < MIN_OCR_WORDS || rawText.trim().length < MIN_OCR_CHARS) {
@@ -143,6 +144,7 @@ const createScan = async (req) => {
       blocks: blocks.map((block) => ({ ...block, imageIndex, imageHeightPx: dimensions.height })),
     });
   }
+  await ocr.close();
   const rawText = ocrResults.map((result, index) => `--- Image ${index + 1} ---\n${result.rawText}`).join('\n\n');
   // Every panel passed. Overlap network transfer with extraction and any remaining AI work.
   const [cloudResults, extracted, ai] = await Promise.all([
@@ -270,6 +272,7 @@ const createScan = async (req) => {
   } finally {
     // Stop preparation or fetch if the OCR gate or another scan stage failed.
     aiController?.abort();
+    await ocr.close();
     if (aiController && timings.geminiMs === null) {
       // The scan stopped before Gemini settled. Do not wait for cancellation.
       timings.geminiStatus = 'error';

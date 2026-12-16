@@ -60,13 +60,13 @@ mock('../src/utils', {
     constructor(statusCode, message, code) { super(message); Object.assign(this, { statusCode, code }); }
   },
 });
-mock('../src/services/ocr.service', { runOcr(buffer) {
+mock('../src/services/ocr.service', { createOcrSession: () => ({ close() {}, read(buffer) {
   assert.equal(buffer, originals[ocrCount++]);
   assert.equal(uploads, 0);
   if (scenario.started) assert.equal(calls, 1);
   return scenario.blank || scenario.rejectLast && ocrCount === originals.length ? { rawText: '', blocks: [] } :
     { rawText: 'label '.repeat(20), blocks: Array(20).fill({}) };
-} });
+} }) });
 mock('../src/services/extraction.service', { async extractFields() {
   if (scenario.overlap) {
     await new Promise((resolve, reject) => {
@@ -179,9 +179,9 @@ async function main() {
   assert.deepEqual(await run({ useAi: 'true', edge: '-1' }), baseline);
   checkDiagnostics('CONFIG');
   // Simulate only Gemini's PNG conversion failing. Cloudinary still receives valid JPEGs.
-  const pngFailure = testMock.method(sharp.prototype, 'png', () => { throw new Error(); });
+  const preparationFailure = testMock.method(sharp.prototype, 'metadata', () => { throw new Error(); });
   try { assert.deepEqual(await run({ useAi: 'true', edge: '8' }), baseline); }
-  finally { pngFailure.mock.restore(); }
+  finally { preparationFailure.mock.restore(); }
   checkDiagnostics('IMAGE_ERROR');
   assert.deepEqual(await run({ ...consent, httpStatus: 429, reply: () => '' }), baseline);
   checkDiagnostics('HTTP_ERROR', 429);

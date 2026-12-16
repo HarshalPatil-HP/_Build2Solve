@@ -13,7 +13,8 @@ async function main() {
   const run = (client, settings = env) => extractGemini(panels, { env: settings, client });
   const response = await run(async ({ parts }) => {
     const meta = await sharp(Buffer.from(parts[2].inlineData.data, 'base64')).metadata();
-    assert.deepEqual([meta.width, meta.height], [8, 4]);
+    assert.deepEqual([meta.width, meta.height, meta.format], [8, 4, 'jpeg']);
+    assert.equal(parts[2].inlineData.mimeType, 'image/jpeg');
     return JSON.stringify({ fields });
   });
   assert.equal(response.ok, true);

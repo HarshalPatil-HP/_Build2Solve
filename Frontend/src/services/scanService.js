@@ -37,7 +37,7 @@ export const scanService = {
 
   // Get report URL or download (pdf / docx)
   getReportUrl: (scanId, format = 'pdf') => {
-    const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
+    const API_BASE_URL = import.meta.env.PROD ? '/api' : import.meta.env.VITE_API_BASE_URL || 'http://localhost:5000/api';
     return `${API_BASE_URL}/scans/${scanId}/report?format=${format}`;
   },
 };

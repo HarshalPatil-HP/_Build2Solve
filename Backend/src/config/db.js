@@ -8,10 +8,10 @@ const connectDB = async () => {
     const conn = await mongoose.connect(config.mongodbUri, {
       dbName: 'lm_compliance',
     });
-    console.log(`[database] Connected to MongoDB Atlas (${conn.connection.host}/${conn.connection.name})`);
+    console.log(`[database] Connected to MongoDB`);
     return conn;
   } catch (error) {
-    console.error(`[database] MongoDB connection error: ${error.message}`);
+    console.error(`[database] MongoDB connection failed`);
     process.exit(1);
   }
 };

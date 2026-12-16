@@ -1,5 +1,13 @@
 ## Done and verified
 
+- Private server preparation on task/result-summary. See [self-hosting](docs/SELF_HOST.md).
+  Production serves the React build and /api from Express. A temporary build passed
+  `node scripts/verifyDeployment.js <dist>` on loopback including deep links and JSON 404s.
+- `npm run test:core` passed joined NET QTY tokens without borrowing a numeral box.
+  `node scripts/verifyOcrSession.js` verified worker reuse within one scan with mocks.
+  `node scripts/verifyGemini.js` checked JPEG resizing with a mock client.
+  Pipeline, confirmation, reports and all seven frontend scripts passed offline.
+
 - Cloudinary copies use JPEG quality 85 with a 1600 px longest-edge cap.
   Local preparation overlaps OCR. Upload waits for every gate and overlaps extraction.
   Original reader buffers are unchanged. Result and exports show OCR fallback for timeout/error.
@@ -82,6 +90,9 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 - Scan latency varies. The earlier browser Network Error was not reproduced; its cause remains unconfirmed.
 
 ## Not yet done
+
+- Docker build, clean Linux installation, live accuracy and latency after these changes are UNTESTED.
+  No public deployment.
 
 - UNTESTED on this revision: Gits suggestion display, mismatch after refresh and History, unchanged verdict, updated PDF/DOCX wording and the e9sd result.
 - Merge into `main` and GitHub promotion are pending approval.

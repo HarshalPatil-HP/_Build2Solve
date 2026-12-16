@@ -85,8 +85,18 @@ async function extractGemini(panels, { client = geminiClient, env = process.env,
         checkDeadline();
         let { buffer, mimeType } = panel;
         if (edge) {
-          buffer = await sharp(buffer).autoOrient().resize(edge, edge, { fit: 'inside', withoutEnlargement: true }).png().toBuffer();
-          mimeType = 'image/png';
+          // Avoid sending multi-megabyte PNGs over slow connections.
+          const image = sharp(buffer);
+          const { width, height, format, orientation } = await image.metadata();
+          const resized = Math.max(width, height) > edge;
+          const jpeg = await image.autoOrient().resize(edge, edge, { fit: 'inside', withoutEnlargement: true })
+            .flatten({ background: 'white' }).jpeg({ quality: 90 }).toBuffer();
+          if (resized || orientation > 1 || jpeg.length < buffer.length || !['jpeg', 'png'].includes(format)) {
+            buffer = jpeg;
+            mimeType = 'image/jpeg';
+          } else {
+            mimeType = 'image/' + format;
+          }
         }
         parts.push({ text: 'Panel ' + index }, { inlineData: { mimeType, data: buffer.toString('base64') } });
       }

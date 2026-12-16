@@ -12,7 +12,11 @@ const { ApiError } = require('./utils');
 
 const app = express();
 
-app.use(helmet());
+app.use(helmet({
+  contentSecurityPolicy: { directives: {
+    imgSrc: ["'self'", 'data:', 'blob:', 'https://res.cloudinary.com'],
+  } },
+}));
 
 app.use(
   cors({
@@ -24,13 +28,23 @@ app.use(
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
-app.use(morgan(config.isDev() ? 'dev' : 'combined'));
+app.use(morgan(config.isDev() ? 'dev' : ':method :status :response-time ms'));
 
 mountRoutes(app);
 
+// Serve browser navigation on the same origin. API errors must stay JSON.
+if (config.isProd()) {
+  const dist = config.frontendDist;
+  app.use(express.static(dist, { index: false }));
+  app.get(/^\/(?!api(?:\/|$))[^.]*$/i, (req, res) => {
+    res.set('Cache-Control', 'no-cache');
+    res.sendFile('index.html', { root: dist });
+  });
+}
+
 // 404 catch-all
 app.use((req, res, next) => {
-  next(new ApiError(404, `Route not found: ${req.method} ${req.originalUrl}`));
+  next(new ApiError(404, `Route not found: ${req.method} ${req.path}`));
 });
 
 // Global error handler — must be last

@@ -1,6 +1,7 @@
 // Single source of truth for all environment configuration.
 
 const config = {
+  frontendDist: require('node:path').resolve(__dirname, '../../../Frontend/dist'),
   nodeEnv: process.env.NODE_ENV || 'development',
   port: parseInt(process.env.PORT, 10) || 5000,
 

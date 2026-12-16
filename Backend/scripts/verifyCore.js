@@ -88,6 +88,13 @@ async function verifyExtraction() {
     for (const heading of ['NET QTY', 'NET CONTENT', 'NET CONTENTS']) {
       assert.equal((await extract(heading + ': 94g')).fields.netQuantity, '94g');
     }
+    for (const text of ['NET QTY:94g', 'NETWT.100g']) {
+      const joined = await extract(text);
+      assert.equal(joined.fields.netQuantity, text.endsWith('94g') ? '94g' : '100g');
+      assert.equal(joined.matchedBlocks.netQuantity, null);
+    }
+    assert.equal((await extract('NET QTY:0g')).fields.netQuantity, null);
+    assert.equal((await extract('Sugars NET QTY:94g')).fields.netQuantity, null);
     const junk = await extract('Acidity Regulators (330\nOR CALL US AT 1800');
     assert.equal(junk.fields.mrp, null);
     assert.equal(junk.fields.mfgDate, null);

@@ -26,11 +26,11 @@ const errorHandler = (err, req, res, next) => {
   const message = err.message || 'Something went wrong';
   const code = err.code || (statusCode >= 500 ? 'INTERNAL_ERROR' : 'REQUEST_ERROR');
 
-  console.error(`[ERROR] ${req.method} ${req.originalUrl}`, err);
+  console.error('[ERROR]', req.method, statusCode);
 
   return res.status(statusCode).json({
     success: false,
-    message: err.isOperational ? message : 'An unexpected error occurred. Please try again later.',
+    message: err.isOperational && statusCode < 500 ? message : 'An unexpected error occurred. Please try again later.',
     code,
   });
 };

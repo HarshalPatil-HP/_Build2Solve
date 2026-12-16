@@ -53,7 +53,7 @@ const indexWords = (text, blocks) => {
 const wordsIn = (words, start, end) =>
   words.filter(word => word.start < end && word.end > start).map(word => word.block);
 
-const quantityHeading = /\bNET\s+(?:WT\.?|WEIGHT|QUANTITY|QTY|CONTENTS?)\b/gi;
+const quantityHeading = /\bNET[ \t]*(?:WT\.?|WEIGHT|QUANTITY|QTY|CONTENTS?)\b/gi;
 const otherQuantityContext = /\b(?:sugars?|fat|energy|per\s+serv(?:e|ing)|cook|add|each)\b/i;
 
 const isDeclaredQuantity = (text, match, words, boxes) => {
@@ -72,6 +72,8 @@ const isDeclaredQuantity = (text, match, words, boxes) => {
     const first = headingBoxes[0];
     const last = headingBoxes[headingBoxes.length - 1];
     const value = boxes[0];
+    // OCR can group the cue and digits into one token, e.g. QTY:94g.
+    if (last === value) return true;
     const height = Math.max(last.height, value.height);
     const rightGap = value.x - (last.x + last.width);
     const belowGap = value.y - (last.y + last.height);
@@ -120,7 +122,10 @@ const extractFields = async (ocrResults, category = 'all') => {
           ? matchedBlocks.reduce((sum, block) => sum + Number(block.confidence || 0), 0) / matchedBlocks.length
           : 0;
         candidates[field].push({
-          value: match.value, block: matchedBlocks[0] || null, confidence, imageIndex,
+          value: match.value, confidence, imageIndex,
+          // A combined heading/value box cannot measure the numeral height.
+          block: field === 'netQuantity' && !matchedBlocks[0].text.startsWith(match.value[0])
+            ? null : matchedBlocks[0] || null,
           mrpTaxPhraseMissing: field === 'mrp' && !MRP_TAX_PHRASE.test(rawText.slice(Math.max(0, match.index - 80), match.index + match.value.length + 80)),
         });
       }

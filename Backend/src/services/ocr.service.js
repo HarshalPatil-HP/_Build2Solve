@@ -24,20 +24,30 @@ const flattenWords = (node, output = []) => {
   return output;
 };
 
-const runOcr = async (imageBuffer) => {
-  // `rotateAuto` uses Tesseract orientation detection before recognition.
-  // It corrects common sideways phone captures without retaining a derived file.
-  const worker = await Tesseract.createWorker('eng+hin');
-  let data;
-  try {
-    // Tesseract.js v7 defaults to text-only output. `blocks: true` requests
-    // its JSON layout tree, which is the source of word bounding boxes and
-    // real confidence scores.
-    ({ data } = await worker.recognize(imageBuffer, { rotateAuto: true }, { blocks: true }));
-  } finally {
-    await worker.terminate();
-  }
+// Share language initialization across panels, never across users.
+function createOcrSession() {
+  let worker;
+  return {
+    async read(buffer) {
+      worker ??= await Tesseract.createWorker('eng+hin');
+      const { data } = await worker.recognize(buffer, { rotateAuto: true }, { blocks: true });
+      return parseOcr(data);
+    },
+    async close() {
+      const active = worker;
+      worker = undefined;
+      await active?.terminate();
+    },
+  };
+}
 
+async function runOcr(buffer) {
+  const session = createOcrSession();
+  try { return await session.read(buffer); }
+  finally { await session.close(); }
+}
+
+const parseOcr = (data) => {
   const blocks = [];
   const source = flattenWords(data.blocks);
 
@@ -65,4 +75,4 @@ const runOcr = async (imageBuffer) => {
   };
 };
 
-module.exports = { runOcr, toConfidence };
+module.exports = { runOcr, toConfidence, createOcrSession };
