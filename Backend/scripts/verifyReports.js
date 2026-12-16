@@ -79,6 +79,7 @@ async function main() {
       assert(text.includes('Estimated'));
       const unwrapped = text.replace(/\s+/g, ' ');
       assert.equal(unwrapped.includes('Confirmed by 2 readers'), name === 'agreement');
+      if (name === 'exemptions') assert(unwrapped.includes('Not found by OCR or AI. Check the label.'));
       assert.equal(unwrapped.includes('Mismatch reported'), name === 'mismatch');
       assert.equal(unwrapped.includes('All Rule 6 declarations read. Pending officer sign-off.'), name === 'all-read');
       if (name === 'all-read') assert(unwrapped.includes('Manual checks: Numeral height'));

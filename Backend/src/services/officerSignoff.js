@@ -48,6 +48,11 @@ function reading(field, scan) {
   if (!FIELDS.includes(fieldName)) {
     return { readBy: null, effectiveStatus: ['fail', 'exempt'].includes(ruleStatus) ? ruleStatus : review };
   }
+  const hasValue = typeof value === 'string' && value.trim();
+  const hasSuggestion = typeof aiSuggestion === 'string' && aiSuggestion.trim();
+  if (!hasValue && !hasSuggestion) {
+    return { readBy: null, effectiveStatus: review, reason: 'Not found by OCR or AI. Check the label.' };
+  }
   const mismatch = scan.confirmations?.some(c => c.type === 'mismatch' && c.fieldName === fieldName);
   const readBy = source === 'both' ? 'both' : aiSuggestion && !value && source !== 'tesseract' ? 'ai' : value || source === 'tesseract' ? 'ocr' : null;
   const result = { readBy, mismatch: !!mismatch, effectiveStatus: review };
@@ -55,7 +60,12 @@ function reading(field, scan) {
   if (ruleStatus === 'fail') return { ...result, effectiveStatus: 'fail' };
   if ((readBy === 'ocr' && aiSuggestion) || (source === 'both' && (!value || field.reviewRequired))) return result;
   if (ruleStatus === 'exempt') return { ...result, effectiveStatus: 'exempt' };
-  if (ruleStatus !== 'pass' && readBy !== 'both' && readBy !== 'ai') return result;
+  // OCR-only rows have no provider quote, including after a timeout.
+  if (readBy === 'ocr') {
+    if (ruleStatus !== 'pass' || field.reviewRequired || !hasValue) return result;
+    if (fieldName === 'netQuantity' && !canonical(fieldName, value)) return result;
+    return { ...result, effectiveStatus: 'pass' };
+  }
   const candidate = value || aiSuggestion;
   if (typeof candidate !== 'string' || !candidate.trim() || typeof evidence?.quote !== 'string') return result;
   const panel = evidence.imageIndex;

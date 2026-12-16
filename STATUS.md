@@ -3,6 +3,12 @@
 `task/gemini-integration` is the final candidate. It has not merged into `main`.
 The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
+- OCR-only passes survive Gemini outages. Missing readings stay under review.
+  Offline checks passed with `node scripts/verifyGeminiPipeline.js` (timeout),
+  `node scripts/verifyConfirm.js` (manufacturer cues), `npm run test:core`,
+  `node scripts/verifyReports.js`, seven frontend scripts and a temporary build.
+  Live and browser checks for this change are UNTESTED.
+
 **Officer review on `task/officer-signoff` — offline only**
 
 - `node scripts/verifyConfirm.js` checked readings, missing cues, disagreement,

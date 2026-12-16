@@ -9,13 +9,19 @@ keeps its OCR values, engine analysis, verdict, exemptions and violations.
 Use the same pure projection for create, detail, mismatch and exports.
 For each of the seven declarations require a positive unit quantity, an amount,
 a parseable date, a usable phone/email or a nonempty name as appropriate.
-Require a stored quote containing the normalized value and its field cue even
-for an existing engine pass. Generic name and country use explicit name and
-origin headings (including “Made in”). Missing quotes, disagreement, missing
-rows and owner mismatches require review. Only OCR passes and AI-only or
-matching readings qualify. Never override engine failures or create exemptions.
+An OCR-only engine pass keeps its reading pass without a quote, including
+when Gemini is skipped, unavailable, fails or times out. A missing value,
+zero quantity, disagreement or owner mismatch cannot pass.
+AI-only and two-reader results require a stored quote with the normalized
+value and field cue. Manufacturer cues are Manufactured by, Marketed by
+or Packed by. MFD. BY alone does not qualify. Generic name and country
+use explicit name and origin headings (including “Made in”).
 
-Keep existing exempt declarations exempt. All seven must be accounted for
+With neither reading available, show “Not found by OCR or AI. Check the label.”
+and needs-review for the reading. Preserve the separate engine result,
+including any exemption. No change to the stored verdict.
+
+All seven must be accounted for
 as passed or exempt with at least one actual pass to show “All Rule 6
 declarations read. Pending officer sign-off.” List remaining checks separately.
 Non-declaration checks never gain a reading pass. Show the original verdict

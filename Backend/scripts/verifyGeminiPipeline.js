@@ -122,7 +122,9 @@ async function main() {
   const baseline = await run();
   const storedBaseline = structuredClone(stored.contractFields);
   assert(!('effectiveStatus' in storedBaseline[0]));
-  assert.equal(baseline.fields[0].effectiveStatus, 'needs-review');
+  assert.equal(baseline.fields[0].effectiveStatus, 'pass');
+  assert.equal(baseline.fields[1].reason, 'Not found by OCR or AI. Check the label.');
+  assert.equal(baseline.fields[1].effectiveStatus, 'needs-review');
   checkTiming('skipped');
   checkDiagnostics(null);
   assert.deepEqual(baseline.input.extracted.fields, { netQuantity: '94g', mrp: null });
@@ -178,8 +180,13 @@ async function main() {
 
   let finish;
   const slow = { ...consent, reply: () => new Promise(resolve => { finish = resolve; }) };
-  assert.deepEqual(await run(slow), baseline);
+  const timedOut = await run(slow);
+  assert.deepEqual(timedOut, baseline);
+  assert.equal(timedOut.fields[0].readBy, 'ocr');
+  assert.equal(timedOut.fields[0].effectiveStatus, 'pass');
+  assert.equal(timedOut.fields[0].evidence, null);
   checkTiming('timeout');
+  console.log('PASS: Gemini timeout keeps OCR 94g pass without a quote, missing MRP needs review');
   checkDiagnostics('TIMEOUT');
   assert.equal(signal.aborted, true);
   finish(answer({ mrp: '85.00' }));

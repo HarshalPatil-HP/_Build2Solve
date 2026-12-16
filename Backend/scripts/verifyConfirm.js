@@ -69,10 +69,17 @@ async function main() {
     value: null, status: 'needs-review', ruleStatus: 'needs-review',
   });
   const qty = ai(fieldName, '100g', 'NET WT. 100g');
+  const company = 'PepsiCo India Holdings Pvt. Ltd.';
+  const marketed = ai('manufacturer', company, 'MARKETED BY: PepsiCo India Holdings Pvt. Ltd.');
+  assert.equal(projectReadings({ contractFields: [marketed] }).fields[0].effectiveStatus, 'pass');
   const rows = [qty, ai('mrp','85.00','MRP Rs 85'), ai('mfgDate','2026-09','PKD 09/2026'),
     ai('consumerCare','1800224020','Call 1800 22 4020'), ai('manufacturer','ABC','Packed by ABC'),
     ai('genericName','Soap','Generic name: Soap'), ai('countryOfOrigin','India','Made in India')];
-  for (const bad of [ai('mrp','85.00','Price 85.00'), ai(fieldName,'100g','NET WT. 1100g'),
+  for (const bad of [
+    ai('manufacturer', 'Farmers', 'MFD. BY: Farmers'),
+    { fieldName, value: '0g', ruleStatus: 'pass' },
+    { fieldName, value: null, ruleStatus: 'pass' },
+    ai('mrp','85.00','Price 85.00'), ai(fieldName,'100g','NET WT. 1100g'),
     ai(fieldName,'100g','NET WT .100g'), ai(fieldName,'0g','NET WT 0g'), ai('mfgDate','2026-02-31','MFD 2026-02-31'),
     { ...qty, value: '949g', source: 'tesseract', ruleStatus: 'pass' },
     ...['fontSize','placement'].map(fieldName => ({ ...qty, fieldName, ruleStatus: 'pass' }))]) {
@@ -81,6 +88,7 @@ async function main() {
     assert.equal(result.signoff.allDeclarationsRead, false);
   }
   assert.equal(projectReadings({ contractFields: [qty] }).signoff.allDeclarationsRead, false);
+  console.log('PASS: MFD. BY Farmers rejected, MARKETED BY PepsiCo accepted');
   console.log('PASS: cue, value, zero, date, disagreement, missing and manual checks');
   Report.findOne = filter => ({ sort: () => ({ filter }) });
   for (const viewer of [owner, { ...other, role: 'inspector' }]) {

@@ -20,7 +20,10 @@ const HEADERS = ['Field', 'Reading', 'Reading status', 'Rule', 'Remarks'];
 
 function content(scan, violations, viewerId) {
   const { fields: readings, signoff } = projectReadings(scan);
-  const fields = [...(scan.analysis?.fields || [])];
+  const fields = (scan.analysis?.fields || []).map(field => {
+    const row = readings.find(f => f.fieldName === field.fieldName);
+    return row?.reason ? { ...field, reason: row.reason } : field;
+  });
   for (const row of readings) {
     if (!fields.some(f => f.fieldName === row.fieldName)) fields.push(row);
   }
@@ -236,13 +239,13 @@ const generatePdf = async (scan, violations, generatedBy) => {
   const buffer = await buildPdfBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.pdf`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 2, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 3, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
 };
 const generateDocx = async (scan, violations, generatedBy) => {
   const generatedAt = new Date();
   const buffer = await buildDocxBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.docx`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 2, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 3, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
 };
 module.exports = { generatePdf, generateDocx, buildPdfBuffer, buildDocxBuffer };
