@@ -6,6 +6,7 @@ const { ApiError, getImageDimensions } = require('../utils');
 const { getPagination, paginatedResponse } = require('../utils/pagination.util');
 const { createOcrSession } = require('./ocr.service');
 const { extractFields } = require('./extraction.service');
+const { recoverMissing, applyRecovered } = require('./ocrRecovery');
 const { extractGemini } = require('./geminiExtractor');
 const { FIELDS, compareField } = require('./fieldCompare');
 const { runRuleEngine } = require('./ruleEngine.service');
@@ -147,8 +148,22 @@ const createScan = async (req) => {
   await ocr.close();
   const rawText = ocrResults.map((result, index) => `--- Image ${index + 1} ---\n${result.rawText}`).join('\n\n');
   // Every panel passed. Overlap network transfer with extraction and any remaining AI work.
+  const readFields = async () => {
+    const fields = await extractFields(ocrResults, effectiveCategory);
+    const started = Date.now();
+    try {
+      const recovered = await recoverMissing(files, ocrResults, fields);
+      applyRecovered(fields, recovered);
+      timings.recoveredFields = recovered.length;
+    } catch {
+      // An optional enhancement failure must not discard the original reading.
+      timings.recoveredFields = null;
+    }
+    timings.recoveryMs = Date.now() - started;
+    return fields;
+  };
   const [cloudResults, extracted, ai] = await Promise.all([
-    uploadPanels(copies, timings), extractFields(ocrResults, effectiveCategory), pendingAi,
+    uploadPanels(copies, timings), readFields(), pendingAi,
   ]);
   aiController = undefined;
 

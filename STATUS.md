@@ -1,5 +1,16 @@
 ## Done and verified
 
+- task/adaptive-ocr adds a local second pass after the readability gate. Original
+  images still go to the primary readers. The retry enlarges high-contrast text
+  lines and requires two crop readings to agree before filling a missing field.
+- Backend `node scripts/compareOcr.js` ran seven local images with built-in patterns
+  and a quantity rule fixture. Previously all seven quantities were missing.
+  5ged returned 10 Kg, e9sd 94g and w1ip 100g. These three passed the quantity
+  check. The remaining four stayed unresolved. Extra processing took 817–4809 ms
+  per panel in this single run. Live API performance and accuracy are UNTESTED.
+- `node scripts/verifyRecovery.js` passed blank, conflict and original-value tests.
+  `npm run test:core` and the OCR session, Gemini pipeline, confirm and report checks passed.
+
 - Local candidate task/inspection-workflow. [Checklist and public photo audit](docs/INSPECTION_WORKFLOW.md).
 - Three live guest POSTs returned 201. Cookie GETs returned 200 and requests without cookies returned 403.
   One incorrect company fragment passed. Saved-text replay rejected it after the fix.
@@ -90,7 +101,8 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 - Signup fails on `127.0.0.1`. Use `http://localhost:3000`.
 - Atlas contains test scans and one older scan incorrectly marked compliant.
 - OCR misses the consumer care details in `test1.jpg`. Generic names often go undetected.
-- OCR missed the printed 94g and read 949g in the recorded offline sample. Untrusted quantity readings require review.
+- The first OCR pass can still read 94g as 949g. Two crops from one reader can
+  repeat a mistake. No extra price, date or contact was recovered on the seven photos.
 - Numeral height (Rule 7) is not assessed; it needs physical measurement.
   New scans omit the font check. Historical verdicts are unchanged.
 - isLabel is unknown. The gate rejects unreadable text and can accept unrelated images with text.
