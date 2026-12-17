@@ -11,11 +11,19 @@ const ScanResultPage = lazy(() => import('../pages/scan/ScanResultPage'));
 const HistoryPage = lazy(() => import('../pages/shared/HistoryPage'));
 const AdminDashboardPage = lazy(() => import('../pages/admin/AdminDashboardPage'));
 
+const Complaints = lazy(() => import('../pages/shared/ComplaintsPage'));
+const Inspections = lazy(() => import('../pages/inspector/InspectionsPage'));
+const Inspectors = lazy(() => import('../pages/admin/InspectorsPage'));
+const Home = lazy(() => import('../pages/Home'));
+const Claim = lazy(() => import('../pages/Claim'));
+
 const router = createBrowserRouter(
   createRoutesFromElements(
     <>
       <Route element={<PublicShell />}>
-        <Route index element={<Navigate to="/auth" replace />} />
+        <Route index element={<Home />} />
+        <Route path="try" element={<RedirectIfAuthed><ScanPage guest /></RedirectIfAuthed>} />
+        <Route path="try/:id/result" element={<ScanResultPage guest />} />
         <Route path="auth" element={<RedirectIfAuthed><AuthPage /></RedirectIfAuthed>} />
         <Route path="login" element={<Navigate to="/auth" replace />} />
         <Route path="signup" element={<Navigate to="/auth" replace />} />
@@ -25,6 +33,11 @@ const router = createBrowserRouter(
         <Route path="scan" element={<RequireRole roles={["user","company","inspector"]}><ScanPage /></RequireRole>} />
         <Route path="scan/:id/result" element={<RequireRole roles={["user","company","inspector"]}><ScanResultPage /></RequireRole>} />
         <Route path="history" element={<RequireRole roles={["user","company","inspector"]}><HistoryPage /></RequireRole>} />
+        <Route path="complaints" element={<RequireRole roles={['user','inspector']}><Complaints /></RequireRole>} />
+        <Route path="complaints/new" element={<RequireRole roles={['user','inspector']}><Claim><Complaints /></Claim></RequireRole>} />
+        <Route path="inspections/:id?" element={<RequireRole roles={['inspector']}><Inspections /></RequireRole>} />
+        <Route path="admin/complaints" element={<RequireRole roles={['admin']}><Complaints /></RequireRole>} />
+        <Route path="admin/inspectors" element={<RequireRole roles={['admin']}><Inspectors /></RequireRole>} />
         <Route path="admin/dashboard" element={<RequireRole roles={["admin"]}><AdminDashboardPage /></RequireRole>} />
       </Route>
     </>

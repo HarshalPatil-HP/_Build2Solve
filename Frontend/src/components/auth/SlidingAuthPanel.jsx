@@ -6,7 +6,7 @@ import { Shield, Lock, Mail, User, Building, ArrowRight, AlertCircle, Info, Chec
 
 export default function SlidingAuthPanel() {
   const [isSignup, setIsSignup] = useState(false);
-  const [role, setRole] = useState('user'); // 'user' | 'company'
+  const [role, setRole] = useState('user');
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -14,6 +14,7 @@ export default function SlidingAuthPanel() {
     confirmPassword: '',
     companyId: '',
   });
+  const [pending, setPending] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
 
@@ -38,7 +39,7 @@ export default function SlidingAuthPanel() {
     try {
       const res = await login(formData.email, formData.password);
       const user = res.user;
-      const targetPath = location.state?.from || getPostLoginPath(user);
+      const targetPath = user.role === 'user' && location.state?.from || getPostLoginPath(user);
       navigate(targetPath, { replace: true });
     } catch (err) {
       setError(err.message || 'Invalid email or password');
@@ -78,7 +79,14 @@ export default function SlidingAuthPanel() {
       };
       const res = await signup(payload);
       const user = res.user;
-      const targetPath = getPostLoginPath(user);
+      if (user.status === 'pending') {
+        setPending(true);
+        setIsSignup(false);
+        setRole('user');
+        setFormData(prev => ({ ...prev, password: '', confirmPassword: '' }));
+        return;
+      }
+      const targetPath = user.role === 'user' && location.state?.from || getPostLoginPath(user);
       navigate(targetPath, { replace: true });
     } catch (err) {
       setError(err.message || 'Registration failed. Please check your details.');
@@ -145,8 +153,8 @@ export default function SlidingAuthPanel() {
               </h3>
               <p className="text-sm text-white/80 leading-relaxed">
                 {isSignup
-                  ? 'Self-check packaged commodities against Legal Metrology (Packaged Commodities) Rules, 2011. Instant OCR extraction and statutory placement analysis.'
-                  : 'Access real-time OCR label compliance checking, statutory rule engine, case dockets, and official compliance reports.'}
+                  ? 'Self-check packaged commodities against Legal Metrology (Packaged Commodities) Rules, 2011. Read label details and review findings.'
+                  : 'Access real-time OCR label compliance checking, statutory rule engine, and complaint tracking.'}
               </p>
             </div>
 
@@ -157,11 +165,11 @@ export default function SlidingAuthPanel() {
               </div>
               <div className="flex items-center gap-2 text-xs font-medium text-white/90">
                 <CheckCircle2 className="h-4 w-4 text-accent-saffron shrink-0" />
-                <span>Principal Display Panel (PDP) Font Size Validation</span>
+                <span>Track complaints from submission to resolution</span>
               </div>
               <div className="flex items-center gap-2 text-xs font-medium text-white/90">
                 <CheckCircle2 className="h-4 w-4 text-accent-saffron shrink-0" />
-                <span>Immutable Evidence Chain & PDF Audit Reports</span>
+                <span>Review extracted label evidence</span>
               </div>
             </div>
           </div>
@@ -190,6 +198,7 @@ export default function SlidingAuthPanel() {
             isSignup ? 'md:-translate-x-full' : 'translate-x-0'
           }`}
         >
+          {pending && !isSignup && <p role="status" className="mb-4 text-sm text-primary">Inspector application received. Wait for administrator approval before signing in.</p>}
           {error && (
             <div className="mb-4 flex items-start gap-3 rounded-lg border border-red-200 bg-red-50 p-3 text-xs text-status-non-compliant">
               <AlertCircle className="h-4 w-4 shrink-0 mt-0.5" />
@@ -273,7 +282,7 @@ export default function SlidingAuthPanel() {
                   <span>Inspector accounts:</span>
                 </p>
                 <p>
-                  Inspector accounts are created by the project administrator. Use your assigned login details above.
+                  Register as an inspector and wait for administrator approval before signing in.
                 </p>
               </div>
             </form>
@@ -317,6 +326,10 @@ export default function SlidingAuthPanel() {
                     <p className="font-semibold">Company</p>
                     <p className="text-[10px] font-normal opacity-80">Manufacturer / Packer</p>
                   </div>
+                </button>
+                <button type="button" aria-pressed={role === 'inspector'} onClick={() => setRole('inspector')}
+                  className="col-span-2 text-xs border border-border rounded-lg p-2 aria-pressed:bg-primary aria-pressed:text-white">
+                  Inspector (requires admin approval)
                 </button>
               </div>
 

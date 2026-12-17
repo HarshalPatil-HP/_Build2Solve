@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts';
 import { loadDashboardSummary } from '../../services/dashboardService';
@@ -47,6 +48,10 @@ export default function AdminDashboardPage() {
   }, []);
   return <main className="space-y-6">
     <h1 className="text-2xl font-bold">Admin dashboard</h1>
+    <nav className="flex gap-4 flex-wrap text-primary underline">
+      <Link to="/admin/complaints">Complaint register</Link>
+      <Link to="/admin/inspectors">Manage inspectors</Link>
+    </nav>
     <DashboardSummary {...state} />
   </main>;
 }

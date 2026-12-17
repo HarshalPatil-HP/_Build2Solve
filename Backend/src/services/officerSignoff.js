@@ -33,6 +33,10 @@ function supportedReading(name, value, quote) {
   const key = canonical(name, value);
   if (!key) return false;
   const tail = text.slice(cue.index + cue[0].length).trim();
+  if (name === 'manufacturer') {
+    // Do not accept a partial company prefix or copied address as a complete name.
+    return canonical(name, tail) === key && /\p{L}{2}/u.test(key);
+  }
   if (!tail) return false;
   if (!tokens[name]) return (canonical(name, tail) + ' ').startsWith(key + ' ');
   const suffix = tail.replace(/^(?:\.(?!\d)|[:\s])*/, '');
@@ -55,7 +59,9 @@ function reading(field, scan) {
   const readBy = source === 'both' ? 'both' : hasSuggestion && !hasValue && source !== 'tesseract'
     ? 'ai' : hasValue || source === 'tesseract' ? 'ocr' : null;
   const result = { readBy, mismatch: !!mismatch, effectiveStatus: review };
-  if (ruleStatus === 'exempt') {
+  // Food may be exempt from the rule but its printed company name is still readable.
+  const printedMaker = fieldName === 'manufacturer' && (hasValue || hasSuggestion);
+  if (ruleStatus === 'exempt' && !printedMaker) {
     return { ...result, effectiveStatus: 'exempt',
       ...(fieldName === 'countryOfOrigin' ? { reason: 'Not applicable (domestic product)' } : {}) };
   }
@@ -65,9 +71,11 @@ function reading(field, scan) {
   if (mismatch) return result;
   if (ruleStatus === 'fail') return { ...result, effectiveStatus: 'fail' };
   if ((readBy === 'ocr' && aiSuggestion) || (source === 'both' && (!value || field.reviewRequired))) return result;
+  // Also protect saved readings when OCR skipped the start of a company name.
+  if (fieldName === 'manufacturer' && /^(?:ltd|pvt|limited|private limited|plot no|industrial area)\b/i.test((value || aiSuggestion).trim())) return result;
   // OCR-only rows have no provider quote, including after a timeout.
   if (readBy === 'ocr') {
-    if (ruleStatus !== 'pass' || field.reviewRequired || !hasValue) return result;
+    if ((ruleStatus !== 'pass' && !(printedMaker && ruleStatus === 'exempt' && field.confidence >= 85)) || field.reviewRequired || !hasValue) return result;
     if (fieldName === 'netQuantity' && !canonical(fieldName, value)) return result;
     return { ...result, effectiveStatus: 'pass' };
   }

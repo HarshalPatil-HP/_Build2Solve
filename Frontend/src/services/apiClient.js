@@ -4,6 +4,7 @@ const API_BASE_URL = import.meta.env.PROD ? '/api' : import.meta.env.VITE_API_BA
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
+  withCredentials: true,
   headers: {
     'Content-Type': 'application/json',
   },

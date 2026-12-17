@@ -1,20 +1,6 @@
 const { Rule } = require('../models');
 const LOW_CONFIDENCE_THRESHOLD = 60;
 
-// Current post-2018 PDP area → minimum font height table (Rule 7)
-const FONT_TABLE = [
-  { maxArea: 50, normal: 1.0, molded: 2.0 },
-  { maxArea: 100, normal: 1.5, molded: 3.0 },
-  { maxArea: 500, normal: 2.5, molded: 4.0 },
-  { maxArea: 2500, normal: 4.0, molded: 6.0 },
-  { maxArea: Infinity, normal: 6.0, molded: 6.0 },
-];
-
-const getMinFontMm = (areaCm2, isMolded) => {
-  const row = FONT_TABLE.find((r) => areaCm2 <= r.maxArea);
-  return isMolded ? row.molded : row.normal;
-};
-
 const blockCenter = (block) => ({
   x: block.x + block.width / 2,
   y: block.y + block.height / 2,
@@ -31,37 +17,6 @@ const parseQuantityGrams = (text) => {
   if (unit === 'kg') return val * 1000;
   if (unit === 'l') return val * 1000;
   return val;
-};
-
-const checkFontSize = ({ matchedBlocks, packageWidthCm, packageHeightCm, imageHeightPx, isMolded }) => {
-  const qtyBlock = matchedBlocks.netQuantity;
-  const estimated = !packageWidthCm || !packageHeightCm;
-
-  const pdpArea = estimated ? 100 : packageWidthCm * packageHeightCm;
-  const minMm = getMinFontMm(pdpArea, isMolded);
-
-  const pixelHeight = qtyBlock?.height || 0;
-  const imgH = qtyBlock?.imageHeightPx || imageHeightPx || 1;
-
-  // pixelToMmRatio = packageHeightCm*10 / imageHeightPixels
-  const pixelToMmRatio = estimated ? 0.05 : (packageHeightCm * 10) / imgH;
-  const detectedMm = pixelHeight * pixelToMmRatio;
-
-  const pass = pixelHeight > 0 && detectedMm >= minMm;
-
-  return {
-    fieldName: 'fontSize',
-    detected: pixelHeight > 0,
-    value: detectedMm ? `${detectedMm.toFixed(2)}mm (min ${minMm}mm)` : null,
-    status: pass ? 'pass' : pixelHeight > 0 ? 'fail' : 'needs-review',
-    ruleReference: 'Rule 7',
-    reason: pass
-      ? `Font height meets minimum for PDP area ~${pdpArea}cm²`
-      : pixelHeight > 0
-        ? `Estimated font height ${detectedMm.toFixed(2)}mm below minimum ${minMm}mm for PDP area ~${pdpArea}cm²`
-        : 'Net quantity block not detected for font-size measurement',
-    estimated: estimated || !qtyBlock,
-  };
 };
 
 const checkPlacement = ({ matchedBlocks, imageHeightPx, verifiedFields = [] }) => {
@@ -117,10 +72,7 @@ const runRuleEngine = async ({
   extracted,
   matchedBlocks,
   rawText,
-  packageWidthCm,
-  packageHeightCm,
   imageHeightPx,
-  isMolded = false,
   isTobacco = false,
   isRestaurantFastFood = false,
   isImported = false,
@@ -253,13 +205,6 @@ const runRuleEngine = async ({
       : 'No misleading quantity words detected',
   });
 
-  // Font size
-  if (rulesByField.has('fontSize')) {
-    const fontResult = checkFontSize({ matchedBlocks, packageWidthCm, packageHeightCm, imageHeightPx, isMolded });
-    fieldResults.push({ ...fontResult, ruleReference: rulesByField.get('fontSize').ruleNumber });
-    if (fontResult.estimated) estimatedValues.push('fontSize');
-  }
-
   // Placement heuristic
   if (rulesByField.has('placement')) {
     fieldResults.push({ ...checkPlacement({ matchedBlocks, imageHeightPx, verifiedFields: fieldResults.filter(field => field.status === 'pass').map(field => field.fieldName) }), ruleReference: rulesByField.get('placement').ruleNumber });
@@ -323,4 +268,4 @@ const runRuleEngine = async ({
   };
 };
 
-module.exports = { runRuleEngine, getMinFontMm, checkFontSize, checkPlacement, LOW_CONFIDENCE_THRESHOLD };
+module.exports = { runRuleEngine, checkPlacement, LOW_CONFIDENCE_THRESHOLD };

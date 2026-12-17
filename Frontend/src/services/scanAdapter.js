@@ -54,13 +54,6 @@ export function getScanField(fields, fieldName) {
   const field = fields.find(row => row.fieldName === fieldName);
   return { fieldName, value: null, ruleRef: null, ...field, status: normalizeFieldStatus(field?.status) };
 }
-// Only parse the backend's known font format; never infer millimetres from pixels.
-export function getFontMeasurement(field) {
-  const match = typeof field?.value === 'string'
-    ? field.value.match(/^(\d+(?:\.\d+)?)mm \(min (\d+(?:\.\d+)?)mm\)$/) : null;
-  return match ? { measuredMm: Number(match[1]), reqMinMm: Number(match[2]) }
-    : { measuredMm: null, reqMinMm: null };
-}
 export function scanErrorMessage(error) {
   return error?.code === 'UNREADABLE_OR_NON_LABEL_IMAGE'
     ? 'Not enough readable text was found. Upload a clear, well-lit photo of the label and try again.'
@@ -77,10 +70,12 @@ export function groupDeclarations(fields) {
     const exempt = field.ruleStatus === 'exempt' || field.effectiveStatus === 'exempt';
     const domestic = name === 'countryOfOrigin' && exempt;
     const hasValue = Boolean(field.value || field.aiSuggestion);
-    const status = exempt ? 'exempt' : field.mismatch || !hasValue ? 'needs-review'
+    // A printed food manufacturer can pass a reading check despite an exempt address rule.
+    if (exempt && (name !== 'manufacturer' || !hasValue)) continue;
+    const status = field.mismatch || !hasValue ? 'needs-review'
       : field.effectiveStatus || (field.reviewRequired ? 'needs-review' : fieldDisplayStatus(field.ruleStatus));
-    const row = { ...field, domestic, displayStatus: status };
-    if (exempt || status === 'pass') {
+    const row = { ...field, domestic, displayStatus: status === 'exempt' ? 'needs-review' : status };
+    if (status === 'pass') {
       read.push(row);
       if (!domestic && hasValue && !field.mismatch) count++;
     } else if (!hasValue && !field.mismatch) missing.push(row);

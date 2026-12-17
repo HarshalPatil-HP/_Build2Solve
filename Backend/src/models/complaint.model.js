@@ -16,6 +16,13 @@ const complaintSchema = new mongoose.Schema({
     ref: 'Scan',
     required: true,
   },
+  // Legacy records predate the store and location questionnaire.
+  productName: String,
+  shopName: String,
+  issue: String,
+  address: String,
+  latitude: Number,
+  longitude: Number,
   description: {
     type: String,
     required: true,

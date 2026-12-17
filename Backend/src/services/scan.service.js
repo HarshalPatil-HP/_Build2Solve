@@ -75,9 +75,6 @@ const createScan = async (req) => {
     productName,
     category,
     productId,
-    packageWidthCm,
-    packageHeightCm,
-    isMolded,
     isTobacco,
     isRestaurantFastFood,
     isImported,
@@ -88,6 +85,9 @@ const createScan = async (req) => {
     throw new ApiError(400, 'productName and category are required', 'VALIDATION_ERROR');
   }
 
+  if (req.user.role === 'guest' && (productId || req.body.companyId)) {
+    throw new ApiError(403, 'Guest scans require a new product', 'FORBIDDEN');
+  }
   const companyId = await resolveCompanyId(req.user, req.body.companyId);
 
   let product;
@@ -161,10 +161,7 @@ const createScan = async (req) => {
     extracted,
     matchedBlocks: extracted.matchedBlocks,
     rawText,
-    packageWidthCm: packageWidthCm ? parseFloat(packageWidthCm) : null,
-    packageHeightCm: packageHeightCm ? parseFloat(packageHeightCm) : null,
     imageHeightPx: ocrResults[0].blocks[0]?.imageHeightPx || 1,
-    isMolded: isMolded === 'true' || isMolded === true,
     isTobacco: isTobacco === 'true' || isTobacco === true,
     isRestaurantFastFood: isRestaurantFastFood === 'true' || isRestaurantFastFood === true,
     isImported: isImported === 'true' || isImported === true,
@@ -202,6 +199,7 @@ const createScan = async (req) => {
 
   timings.geminiSuggestionCount = contractFields.filter(field => field.aiSuggestion != null).length;
   const scan = await Scan.create({
+    ...(req.user.guestDigest && { guestDigest: req.user.guestDigest }),
     scannedBy: req.user.userId,
     scannerRole: req.user.role,
     companyId,
@@ -268,6 +266,10 @@ const createScan = async (req) => {
   await product.save();
   timings.rulesAndSaveMs = Date.now() - persistenceStarted;
 
+  if (req.user.role === 'guest') {
+    req.saveGuestCookie(scan._id);
+    return guestResult(scan, product);
+  }
   return { ...toContract(scan, req.user), scan, analysis, violations, product };
   } finally {
     // Stop preparation or fetch if the OCR gate or another scan stage failed.
@@ -283,7 +285,7 @@ const createScan = async (req) => {
   }
 };
 
-const isOwner = (scan, user) => scan.scannedBy.toString() === String(user.userId);
+const isOwner = (scan, user) => Boolean(scan.scannedBy) && String(scan.scannedBy) === String(user.userId);
 
 const toContract = (scan, user) => ({
   isOwner: isOwner(scan, user),
@@ -297,10 +299,21 @@ const toContract = (scan, user) => ({
   ...projectReadings(scan),
 });
 
+function guestResult(scan, product) {
+  return { ...toContract(scan, {}), product: { name: product.name, category: product.category },
+    scan: { geminiStatus: scan.geminiStatus, analysis: scan.analysis, productId: product._id } };
+}
+
+async function getGuestScan(filter) {
+  const scan = filter && await Scan.findOne(filter).populate('productId', 'name category');
+  if (!scan) throw new ApiError(403, 'Guest result expired. Please scan again.', 'GUEST_EXPIRED');
+  return guestResult(scan, scan.productId);
+}
+
 const buildScanFilter = (user) => {
-  if (user.role === 'admin') return {};
-  if (user.role === 'inspector') return {};
-  if (user.role === 'company') return { companyId: user.companyId };
+  if (user.role === 'admin') return { scannerRole: { $ne: 'guest' } };
+  if (user.role === 'inspector') return { scannedBy: user.userId };
+  if (user.role === 'company') return user.companyId ? { companyId: user.companyId } : { _id: null };
   return { scannedBy: user.userId };
 };
 
@@ -318,10 +331,11 @@ const getScanById = async (user, scanId) => {
   const scan = await Scan.findById(scanId).populate('productId', 'name category');
   if (!scan) throw new ApiError(404, 'Scan not found', 'NOT_FOUND');
 
-  if (user.role === 'user' && scan.scannedBy.toString() !== user.userId) {
+  if (scan.scannerRole === 'guest') throw new ApiError(403, 'Guest access required', 'FORBIDDEN');
+  if (['user', 'inspector'].includes(user.role) && !isOwner(scan, user)) {
     throw new ApiError(403, 'Forbidden', 'FORBIDDEN');
   }
-  if (user.role === 'company' && scan.companyId?.toString() !== user.companyId) {
+  if (user.role === 'company' && (!user.companyId || scan.companyId?.toString() !== user.companyId)) {
     throw new ApiError(403, 'Forbidden', 'FORBIDDEN');
   }
 
@@ -363,7 +377,7 @@ const getScanReport = async (user, scanId, format = 'pdf') => {
   const { scan } = await getScanById(user, scanId);
   const violations = await Violation.find({ scanId: scan._id });
 
-  const filter = { scanId: scan._id, format, templateVersion: 6 };
+  const filter = { scanId: scan._id, format, templateVersion: 7 };
   if (scan.confirmations?.length) {
     // Acknowledged reports have viewer-specific wording. Ignore older exports.
     filter.generatedBy = user.userId;
@@ -392,4 +406,4 @@ const parseLocation = (location) => {
   }
 };
 
-module.exports = { createScan, getScans, getScanById, getScanReport, confirmSuggestion, reportMismatch };
+module.exports = { getGuestScan, createScan, getScans, getScanById, getScanReport, confirmSuggestion, reportMismatch };

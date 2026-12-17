@@ -58,6 +58,10 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await authService.signup(formData);
       const authData = response.data || response;
+      if (authData.user?.status === 'pending') {
+        setLoading(false);
+        return authData;
+      }
       setUser(authData.user);
       setToken(authData.token);
       setLoading(false);

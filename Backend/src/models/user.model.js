@@ -29,6 +29,8 @@ const userSchema = new mongoose.Schema(
       required: true,
       index: true,
     },
+    // Existing and admin-provisioned staff are active. Public applications start pending.
+    status: { type: String, enum: ['pending', 'active'], default: 'active' },
     companyId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: 'Company',

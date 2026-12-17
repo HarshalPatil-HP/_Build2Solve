@@ -74,7 +74,10 @@ async function main() {
     { fieldName: 'fontSize', ruleStatus: 'needs-review' }] });
   assert.equal(projected.fields[0].effectiveStatus, 'exempt');
   assert.equal(projected.fields[0].reason, 'Not applicable (domestic product)');
-  assert.equal(projected.fields[1].effectiveStatus, 'exempt');
+  assert.equal(projected.fields[1].ruleStatus, 'exempt');
+  assert.equal(projected.fields[1].effectiveStatus, 'pass');
+  const partial = { ...maker, evidence: { quote: 'Manufactured by GITS Foods', imageIndex: 0 } };
+  assert.equal(projectReadings({ contractFields: [partial] }).fields[0].effectiveStatus, 'needs-review');
   assert.equal(projected.fields[1].readBy, 'ai');
   assert.equal(projected.fields[1].aiSuggestion, 'GITS');
   assert.deepEqual(projected.signoff.manualChecks, []);
@@ -104,9 +107,11 @@ async function main() {
   console.log('PASS: MFD. BY Farmers rejected, MARKETED BY PepsiCo accepted');
   console.log('PASS: cue, value, zero, date, disagreement, missing and manual checks');
   Report.findOne = filter => ({ sort: () => ({ filter }) });
-  for (const viewer of [owner, { ...other, role: 'inspector' }]) {
+  await assert.rejects(getScanReport({ ...other, role: 'inspector' }, id), { statusCode: 403 });
+  for (const viewer of [{ ...owner, role: 'inspector' }, { ...other, role: 'admin' }]) {
     const { filter } = await getScanReport(viewer, id);
     assert.equal(filter.generatedBy, viewer.userId);
+    assert.equal(filter.templateVersion, 7);
     assert.deepEqual(filter.generatedAt, { $gt: entry.confirmedAt });
   }
   console.log('PASS: report lookup excludes older exports and other viewers');

@@ -12,6 +12,7 @@ const mountRoutes = (app) => {
   app.use('/api/auth', authRoutes);
   app.use('/api/scans', scanRoutes);
   app.use('/api/complaints', complaintRoutes);
+  app.use('/api/inspections', require('./inspection.route'));
   app.use('/api/cases', caseRoutes);
   app.use('/api/companies', companyRoutes);
   app.use('/api/rules', ruleRoutes);

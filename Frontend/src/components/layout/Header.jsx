@@ -18,7 +18,7 @@ export default function Header({ onMenuClick, showUserChrome }) {
   return (
     <header className="sticky top-0 z-50 border-b border-border bg-surface shadow-xs">
       <div className="flex items-center gap-3 px-4 py-3">
-        {showUserChrome ? (
+        {showUserChrome && onMenuClick ? (
           <button
             type="button"
             className="rounded-md border border-border p-2 text-text-secondary hover:bg-bg md:hidden"

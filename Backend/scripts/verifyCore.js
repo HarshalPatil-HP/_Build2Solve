@@ -3,16 +3,12 @@
 const assert = require('node:assert/strict');
 const { getPagination } = require('../src/utils/pagination.util');
 const { getImageDimensions } = require('../src/utils/imageDimensions.util');
-const { getMinFontMm } = require('../src/services/ruleEngine.service');
 const { signupSchema } = require('../src/validators/auth.validator');
 const { Rule } = require('../src/models');
 const { runRuleEngine } = require('../src/services/ruleEngine.service');
 
 assert.deepEqual(getPagination({}), { page: 1, limit: 20, skip: 0 });
 assert.deepEqual(getPagination({ page: '-2', limit: '999' }), { page: 1, limit: 100, skip: 0 });
-assert.equal(getMinFontMm(50, false), 1);
-assert.equal(getMinFontMm(50.01, false), 1.5);
-assert.equal(getMinFontMm(5001, true), 6);
 
 const png = Buffer.alloc(24);
 Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]).copy(png, 0);
@@ -88,13 +84,19 @@ async function verifyExtraction() {
     for (const heading of ['NET QTY', 'NET CONTENT', 'NET CONTENTS']) {
       assert.equal((await extract(heading + ': 94g')).fields.netQuantity, '94g');
     }
-    for (const text of ['NET QTY:94g', 'NETWT.100g']) {
+    for (const text of ['NET QTY:94g', 'NET WT.100g']) {
       const joined = await extract(text);
       assert.equal(joined.fields.netQuantity, text.endsWith('94g') ? '94g' : '100g');
       assert.equal(joined.matchedBlocks.netQuantity, null);
     }
     assert.equal((await extract('NET QTY:0g')).fields.netQuantity, null);
     assert.equal((await extract('Sugars NET QTY:94g')).fields.netQuantity, null);
+    const fragments = await extract('Manufactured & Marketed by:\nLTD-, Plot No.6 and 7, Indi\nfssai MRP 2:\nNet Weight: 1 k');
+    for (const name of ['manufacturer', 'netQuantity', 'mrp']) assert.equal(fragments.fields[name], null);
+    const complete = await extract('Manufactured & Marketed by:\nSPROUTLIFE FOODS PVT. LTD.\nNet Weight: 1 kg');
+    assert.equal(complete.fields.manufacturer, 'SPROUTLIFE FOODS PVT. LTD.');
+    assert.equal(complete.fields.netQuantity, '1 kg');
+    console.log('PASS: incomplete manufacturer, unit and MRP fragments discarded, complete declarations retained');
     const junk = await extract('Acidity Regulators (330\nOR CALL US AT 1800');
     assert.equal(junk.fields.mrp, null);
     assert.equal(junk.fields.mfgDate, null);
@@ -102,12 +104,13 @@ async function verifyExtraction() {
     assert.equal((await extract('MFD: Jan 2026')).fields.mfgDate, 'Jan 2026');
     const below = await extract('NET WEIGHT\n100g');
     assert.equal(below.fields.netQuantity, '100g');
-    for (const text of [prefix + ' wg', '0g', 'NET WT 0g', 'NET WT 20g each']) {
+    for (const text of ['NETQTY: 949g', prefix + ' wg', '0g', 'NET WT 0g', 'NET WT 20g each']) {
       const unresolved = await extract(text);
       assert.equal(unresolved.fields.netQuantity, null);
       assert.equal(unresolved.matchedBlocks.netQuantity, null);
       const analysis = await evaluate(unresolved);
-      for (const name of ['netQuantity', 'fontSize']) {
+      assert.equal(analysis.fields.some(row => row.fieldName === 'fontSize'), false);
+      for (const name of ['netQuantity']) {
         assert.equal(analysis.fields.find(field => field.fieldName === name)?.status, 'needs-review');
       }
     }
@@ -121,7 +124,7 @@ async function verifyExtraction() {
     legacy.fields.netQuantity = '0g';
     legacy.fieldConfidence.netQuantity = 99;
     assert.equal((await evaluate(legacy)).fields.find(f => f.fieldName === 'netQuantity').status, 'needs-review');
-    console.log('Rule checks passed: unresolved quantity and font need review; high-confidence zero needs review');
+    console.log('Rule checks passed: unresolved quantity needs review and Rule 7 is absent; high-confidence zero needs review');
     console.log('Extraction passed: anchored quantity, word offsets and confidence, unresolved values');
   } finally {
     Rule.find = originalFind;

@@ -11,7 +11,7 @@ const DEFAULT_PATTERNS = {
   // Anchor both phone and email to consumer-contact text on the label.
   consumerCare: /\b(?:(?:or[ \t]*)?call[ \t]*us[ \t]*at(?=\d)|call(?:\s+us)?|email(?:\s+us)?|feedback|consumer\s+(?:care|services?)|customer\s+care|contact|phone|tel(?:ephone)?)\s*(?:us\s+)?(?:at\s+)?[:.\-]?\s*([\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b|(?:1800(?:[ \t-]*\d){6}|[6-9](?:[ \t-]*\d){9})(?![ \t-]*\d))/i,
   genericName: /(?:generic\s+name|commodity|product\s+name|item\s+name|proprietary\s+food)(?:\s*[:\-–—]\s*|\s+)[a-z][a-z0-9 ,&()\-]{2,80}/i,
-  manufacturer: /(?:mfg|manufactured|marketed|packed)\s*(?:by\s*)?[:\-]?\s*([a-z][a-z0-9 ,.&()\-]{3,160})/i,
+  manufacturer: /\b(?:manufactured|marketed|packed)\s+by\b\s*[:\-]?\s*([a-z][a-z0-9 ,.&()\-]{3,160})/i,
   countryOfOrigin: /(?:country of origin|made in|product of)\s*[:\s]*([a-z\s]+)/i,
 };
 const MRP_TAX_PHRASE = /(?:inclusive|incl\.?|[i1l]?n?cl)\s*(?:of|0f)?\s*(?:all|a[l1]{2})?\s*(?:tax(?:es)?|[jt]e?s[kx])/i;
@@ -53,7 +53,7 @@ const indexWords = (text, blocks) => {
 const wordsIn = (words, start, end) =>
   words.filter(word => word.start < end && word.end > start).map(word => word.block);
 
-const quantityHeading = /\bNET[ \t]*(?:WT\.?|WEIGHT|QUANTITY|QTY|CONTENTS?)\b/gi;
+const quantityHeading = /\bNET\s+(?:WT\.?|WEIGHT|QUANTITY|QTY|CONTENTS?)\b/gi;
 const otherQuantityContext = /\b(?:sugars?|fat|energy|per\s+serv(?:e|ing)|cook|add|each)\b/i;
 
 const isDeclaredQuantity = (text, match, words, boxes) => {
@@ -94,8 +94,8 @@ const extractFields = async (ocrResults, category = 'all') => {
   }).sort({ effectiveFrom: -1 }).lean();
   const patterns = { ...DEFAULT_PATTERNS };
   for (const rule of regexRules) {
-    // Keep contact anchoring consistent even with older seeded regexes.
-    if (!rule.fieldName || !rule.validationPattern || rule.fieldName === 'consumerCare') continue;
+    // Keep company and contact anchoring consistent even with older seeded regexes.
+    if (!rule.fieldName || !rule.validationPattern || ['manufacturer', 'consumerCare'].includes(rule.fieldName)) continue;
     try { patterns[rule.fieldName] = new RegExp(rule.validationPattern, 'i'); } catch { /* ignore invalid admin regex */ }
   }
 
@@ -111,6 +111,9 @@ const extractFields = async (ocrResults, category = 'all') => {
       for (const match of allMatches(rawText, pattern, field)) {
         const matchedBlocks = wordsIn(words, match.index, match.index + match.value.length);
         if (field === 'netQuantity' && !isDeclaredQuantity(rawText, match, words, matchedBlocks)) continue;
+        // OCR sometimes drops the company line or reads a currency glyph as a digit.
+        if (field === 'manufacturer' && /^(?:ltd|pvt|limited|private limited|plot no|industrial area)\b/i.test(match.value)) continue;
+        if (field === 'mrp' && /^[ \t]*:/.test(rawText.slice(match.index + match.value.length))) continue;
         // Apply built-in safety validation even when a DB regex is broader.
         if (['mrp', 'mfgDate'].includes(field)) {
           const line = rawText.slice(rawText.lastIndexOf('\n', match.index - 1) + 1).split('\n')[0];

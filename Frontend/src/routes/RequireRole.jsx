@@ -11,7 +11,7 @@ export default function RequireRole({ roles, children }) {
   const location = useLocation();
 
   if (!isAuthenticated || !user) {
-    return <Navigate to="/auth" replace state={{ from: location.pathname }} />;
+    return <Navigate to="/auth" replace state={{ from: location.pathname + location.search }} />;
   }
 
   if (isBlockedInspector(user)) {

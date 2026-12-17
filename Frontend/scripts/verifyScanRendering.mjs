@@ -16,29 +16,23 @@ try {
   assert.match(page, /Do not upload personal or confidential photos/);
   console.log('PASS: Gemini scan button and privacy notice without separate checkbox');
   const { default: Row } = await server.ssrLoadModule('/src/components/scan/FieldStatusRow.jsx');
-  const { default: Font } = await server.ssrLoadModule('/src/components/scan/FontCalibratorBox.jsx');
   for (const status of [undefined, null, '', 'unknown', 'exempt']) {
     const html = renderToStaticMarkup(createElement(Row, { title: 'MRP', status }));
     assert.match(html, />needs-review</);
     assert.doesNotMatch(html, />pass</);
   }
-  const missing = renderToStaticMarkup(createElement(Font));
   const exempt = renderToStaticMarkup(createElement(Row, {
     title: 'Manufacturer', status: 'needs-review', ruleStatus: 'exempt', reason: 'Food exemption',
   }));
   assert.match(exempt, />Exempt</);
   assert.match(exempt, /Food exemption/);
-  assert.match(missing, /Measurement unavailable/);
-  assert.doesNotMatch(missing, /2\.8|4\.0|330/);
-  const measured = renderToStaticMarkup(createElement(Font, { measuredMm: 1.25, reqMinMm: 1.5 }));
-  assert.match(measured, /1\.25/);
-  assert.match(measured, /1\.5/);
-  console.log('PASS: rendered unknown statuses need review; missing font stays unavailable; real measurements render');
+  assert.doesNotMatch(page, /packageWidthCm|packageHeightCm|Rule 7/);
+  console.log('PASS: unknown statuses need review and scan has no font controls');
   const { default: Card } = await server.ssrLoadModule('/src/components/scan/ScanResultCard.jsx');
   const render = data => renderToStaticMarkup(createElement(Card, {
     role: 'user', onMismatch: () => {}, scanData: { overallStatus: 'compliant', ...data },
   }));
-  const notice = 'AI reader was unavailable (timed out); showing the OCR reading.';
+  const notice = 'AI reader unavailable. Showing OCR results only.';
   for (const geminiStatus of ['timeout', 'error', 'skipped', 'not-configured', 'ok', undefined]) {
     const html = render({ scan: { geminiStatus } });
     assert.equal(html.split(notice).length - 1, ['timeout', 'error'].includes(geminiStatus) ? 1 : 0);
@@ -62,8 +56,11 @@ try {
   for (const change of [{ source: 'tesseract' }, { ruleStatus: 'fail' }, { reviewRequired: true }, { status: 'needs-review' }]) {
     assert.doesNotMatch(render({ fields: [{ ...agreed, ...change }] }), /Confirmed by 2 readers/);
   }
-  assert.match(render({ fields: [{ fieldName: 'manufacturer', ruleStatus: 'exempt', aiSuggestion: 'Example' }] }), />Exempt</);
-  console.log('PASS: only matching passing values show Confirmed by 2 readers; exemptions remain visible');
+  assert.doesNotMatch(render({ fields: [{ fieldName: 'manufacturer', ruleStatus: 'exempt', aiSuggestion: 'Example' }] }), />Exempt</);
+  const basic = renderToStaticMarkup(createElement(Card, { hideReports: true, onMismatch: () => {},
+    scanData: { isOwner: true, fields: [{ fieldName: 'mrp', value: 'Rs 10', readBy: 'ocr', ruleStatus: 'pass' }] } }));
+  assert.doesNotMatch(basic, /PDF|DOCX|Report mismatch/);
+  console.log('PASS: only matching passing values show Confirmed by 2 readers; empty exemptions hidden');
   assert.doesNotMatch(render({ reviewRequired: true }), /Automated checks passed/);
   const hidden = render({ overallStatus: 'non-compliant', fields: [
     { fieldName: 'fontSize', effectiveStatus: 'fail', ruleStatus: 'fail', value: '1mm' },
@@ -126,13 +123,13 @@ try {
   const sections = [...visible.matchAll(/<section\b[^>]*><h3[^>]*>(.*?)<\/h3>(.*?)<\/section>/gs)];
   const byTitle = Object.fromEntries(sections.map(([, title, body]) => [title, body]));
   assert.match(grouped, /2 declarations read, 4 need attention/);
-  assert.match(byTitle['Declarations read'], /bg-green-50.*Soap.*Confirmed by 2 readers.*100g.*AI-read.*bg-slate-50.*Exempt/s);
+  assert.match(byTitle['Declarations read'], /bg-green-50.*Soap.*Confirmed by 2 readers.*100g.*AI-read/s);
   assert.match(byTitle['Needs checking'], /MRP.*bg-red-50.*bg-amber-50.*Gemini and OCR disagree.*Mismatch reported/s);
   assert.equal((byTitle['Physical inspection'].match(/bg-blue-50/g) || []).length, 3);
   assert.match(byTitle['Physical inspection'], /Placement.*GM label.*Veg \/ non-veg/s);
   assert.match(byTitle['Photo quality'], /Readability/);
   assert.match(byTitle['Other checks'], /Misleading words/);
-  assert.equal(grouped.match(/<details\b/g).length, 13);
+  assert.equal(grouped.match(/<details\b/g).length, 12);
   assert.doesNotMatch(grouped, /<details[^>]*\bopen\b/);
   assert.doesNotMatch(visible, /NET WT 100g|Engine status|OCR confidence/);
   assert.match(grouped, /OCR confidence: 84%/);
@@ -143,11 +140,12 @@ try {
   assert.doesNotMatch(grouped, /Numeral height|Rule 7|fontSize|Measurement unavailable/i);
   const domestic = render({ product: { category: 'food' }, fields: [
     { ...suggestion, effectiveStatus: 'pass', readBy: 'ai', reason: 'Not detected in this photo' },
-    { fieldName: 'manufacturer', readBy: 'ai', aiSuggestion: 'GITS', ruleStatus: 'exempt', effectiveStatus: 'exempt' },
+    { fieldName: 'manufacturer', readBy: 'ai', aiSuggestion: 'GITS', ruleStatus: 'exempt', effectiveStatus: 'pass' },
     { fieldName: 'countryOfOrigin', ruleStatus: 'exempt', effectiveStatus: 'needs-review' },
   ], signoff: { manualChecks: ['Numeral height (Rule 7)'] } });
   assert.match(domestic, /2 declarations read, 4 need attention/);
-  assert.match(domestic, /Exempt for food.*GITS.*AI-read.*Not applicable \(domestic product\)/s);
+  assert.match(domestic, /Manufacturer.*>pass<.*GITS.*AI-read/s);
+  assert.doesNotMatch(domestic, /Exempt for food|Not applicable|Country of origin/);
   assert.doesNotMatch(domestic.replace(/<details\b.*?<\/details>/gs, ''), /Not detected in this photo|Rule 7|Numeral height/);
   assert.match(domestic, /<details[^>]*>.*Not detected in this photo.*<\/details>/s);
   assert.doesNotMatch(domestic.split('Not found on this photo')[1], /Country of origin/);

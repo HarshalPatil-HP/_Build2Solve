@@ -20,8 +20,11 @@ const HEADERS = ['Field', 'Reading', 'Reading status', 'Rule', 'Remarks'];
 
 function content(scan, violations, viewerId) {
   // Keep stored findings intact. Only the export excludes physical height measurements.
-  const visible = field => field.fieldName !== 'fontSize';
+
   const { fields: projected, signoff } = projectReadings(scan);
+  const hidden = new Set(projected.filter(row => row.effectiveStatus === 'exempt').map(row => row.fieldName));
+  const visible = field => field.fieldName !== 'fontSize' && !hidden.has(field.fieldName) &&
+    (status(field) !== 'exempt' || projected.some(row => row.fieldName === field.fieldName));
   const readings = projected.filter(visible);
   const fields = (scan.analysis?.fields || []).filter(visible).map(field => {
     const row = readings.find(f => f.fieldName === field.fieldName);
@@ -75,7 +78,7 @@ function content(scan, violations, viewerId) {
     summary: [
       'Verdict: ' + (failed.length ? 'Violations flagged' : 'Needs review'),
       ...(['timeout', 'error'].includes(scan.geminiStatus)
-        ? ['AI reader was unavailable (timed out); showing the OCR reading.'] : []),
+        ? ['AI reader unavailable. Showing OCR results only.'] : []),
       ...(!failed.length && signoff.allDeclarationsRead ? ['All Rule 6 declarations read. Pending officer sign-off.'] : []),
       ...(signoff.manualChecks.length ? ['Manual checks: ' + signoff.manualChecks.join(', ')] : []),
       'Engine counts: ' + Object.entries(counts).map(([key, count]) => key + ' ' + count).join(' / '),
@@ -244,13 +247,13 @@ const generatePdf = async (scan, violations, generatedBy) => {
   const buffer = await buildPdfBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.pdf`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 6, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 7, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
 };
 const generateDocx = async (scan, violations, generatedBy) => {
   const generatedAt = new Date();
   const buffer = await buildDocxBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.docx`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 6, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 7, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
 };
 module.exports = { generatePdf, generateDocx, buildPdfBuffer, buildDocxBuffer };

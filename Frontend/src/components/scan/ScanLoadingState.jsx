@@ -7,7 +7,6 @@ const STAGES = [
   { message: 'Initializing Tesseract.js OCR (English + Devanagari models)...', duration: 2000 },
   { message: 'Detecting text blocks & computing per-glyph bounding boxes...', duration: 2000 },
   { message: 'Extracting mandatory declarations under Rule 6 (MRP, Net Qty, Date)...', duration: 2000 },
-  { message: 'Calculating PDP area ratios & font height thresholds (Rule 7)...', duration: 1800 },
   { message: 'Executing dynamic Legal Metrology Rule Engine (2011/2024 Amendments)...', duration: 2000 },
   { message: 'Checking misleading quantity terms & placement spacing (Rule 8 & 12)...', duration: 1800 },
   { message: 'Finalizing statutory compliance docket & risk assessment...', duration: 1500 },

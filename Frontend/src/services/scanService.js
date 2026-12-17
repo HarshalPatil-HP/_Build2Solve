@@ -11,8 +11,8 @@ export const scanService = {
     return url;
   },
   // Create scan with multi-image upload (multipart/form-data)
-  createScan: async (formData) => {
-    return apiClient.post('/scans', formData, {
+  createScan: async (formData, guest = false) => {
+    return apiClient.post(guest ? '/scans/guest' : '/scans', formData, {
       headers: {
         'Content-Type': 'multipart/form-data',
       },
@@ -31,8 +31,8 @@ export const scanService = {
   },
 
   // Get single scan by ID
-  getScanById: async (id) => {
-    return apiClient.get(`/scans/${id}`);
+  getScanById: async (id, guest = false) => {
+    return apiClient.get(guest ? '/scans/guest/' + id : '/scans/' + id);
   },
 
   // Get report URL or download (pdf / docx)

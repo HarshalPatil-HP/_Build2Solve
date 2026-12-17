@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { groupDeclarations, fieldDisplayStatus } from '../src/services/scanAdapter.js';
-import { adaptScanResponse, getScanField, getFontMeasurement, normalizeFieldStatus, scanErrorMessage } from '../src/services/scanAdapter.js';
+import { adaptScanResponse, getScanField, normalizeFieldStatus, scanErrorMessage } from '../src/services/scanAdapter.js';
 
 for (const status of [undefined, null, '', 'unknown', 'exempt', 'warning', 'needs_review']) {
   assert.equal(normalizeFieldStatus(status), 'needs-review');
@@ -16,10 +16,8 @@ assert.equal(scan.overallStatus, 'non-compliant');
 assert.equal(getScanField(scan.fields, 'mrp').status, 'fail');
 assert.equal(getScanField(scan.fields, 'genericName').status, 'needs-review');
 assert.equal(getScanField(scan.fields, 'netQuantity').status, 'needs-review');
-assert.deepEqual(getFontMeasurement({ value: null }), { measuredMm: null, reqMinMm: null });
-assert.deepEqual(getFontMeasurement({ value: '1.25mm (min 1.5mm)' }), { measuredMm: 1.25, reqMinMm: 1.5 });
 assert.match(scanErrorMessage({ code: 'UNREADABLE_OR_NON_LABEL_IMAGE' }), /clear, well-lit/);
-console.log('PASS: unknown/missing statuses need review; contract ID, fields, font and 422 mapping');
+console.log('PASS: unknown/missing statuses need review; contract ID, fields, 422 mapping');
 for (const [ruleStatus, expected] of [
   ['exempt', 'exempt'], ['warning', 'needs-review'],
   ['requires-visual-verification', 'needs-review'], ['unknown', 'needs-review'],
@@ -50,14 +48,14 @@ console.log('PASS: suggestion-only, disagreement and absent advice preserve OCR 
 
 const summary = ruleStatus => groupDeclarations(adaptScanResponse({ fields: [
   { fieldName: 'countryOfOrigin', ruleStatus },
-  { fieldName: 'manufacturer', ruleStatus: 'exempt', aiSuggestion: 'GITS', readBy: 'ai' },
+  { fieldName: 'manufacturer', ruleStatus: 'exempt', effectiveStatus: 'pass', aiSuggestion: 'GITS', readBy: 'ai' },
   { fieldName: 'fontSize', value: '1mm' },
 ] }).fields);
 const local = summary('exempt');
 assert.equal(local.count, 1);
 assert.equal(local.attention, 5);
-assert.equal(local.read.find(f => f.fieldName === 'manufacturer').displayStatus, 'exempt');
-assert(local.read.some(f => f.domestic));
+assert.equal(local.read.find(f => f.fieldName === 'manufacturer').displayStatus, 'pass');
+assert(!local.read.some(f => f.domestic));
 const imported = summary('needs-review');
 assert.equal(imported.attention, 6);
 assert(imported.missing.some(f => f.fieldName === 'countryOfOrigin'));

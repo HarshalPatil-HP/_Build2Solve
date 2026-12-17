@@ -16,4 +16,12 @@ const createStaff = asyncHandler(async (req, res) => {
   res.status(201).json(new ApiResponse(201, user, 'Staff account created'));
 });
 
-module.exports = { signup, login, createStaff };
+const listInspectors = asyncHandler(async (req, res) => {
+  res.json(new ApiResponse(200, await authService.listInspectors()));
+});
+
+const approveInspector = asyncHandler(async (req, res) => {
+  res.json(new ApiResponse(200, await authService.approveInspector(req.params.id)));
+});
+
+module.exports = { signup, login, createStaff, listInspectors, approveInspector };

@@ -1,5 +1,14 @@
 ## Done and verified
 
+- Local candidate task/inspection-workflow. [Checklist and public photo audit](docs/INSPECTION_WORKFLOW.md).
+- Three live guest POSTs returned 201. Cookie GETs returned 200 and requests without cookies returned 403.
+  One incorrect company fragment passed. Saved-text replay rejected it after the fix.
+- Offline Backend npm run test:core, verifyGuest, verifyWorkflow, verifyConfirm and verifyReports passed.
+  Frontend lint, temporary build and all eight verify scripts passed, including verifyWorkflowUI.
+- Browser complaint, inspector approval, visit and admin download flows are UNTESTED.
+
+Earlier revisions
+
 - Private server preparation on task/result-summary. See [self-hosting](docs/SELF_HOST.md).
   Production serves the React build and /api from Express. A temporary build passed
   `node scripts/verifyDeployment.js <dist>` on loopback including deep links and JSON 404s.
@@ -75,15 +84,15 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
 - On a slow hotspot, one Gits scan took 48 s. Cloudinary took 38 s and Gemini hit its 20 s timeout in parallel.
   Raising `GEMINI_TIMEOUT_MS` in the local `Backend/.env` allows more time for Gemini. It does not speed up Cloudinary.
-- The fallback notice says “timed out” for both timeout and error. Check stored `geminiStatus` for the distinction. Older scans lack this field.
+- The fallback notice covers timeout and error. Check stored `geminiStatus` for the distinction. Older scans lack this field.
 - When configured, the app sends images to Google Gemini. The Scan button has a privacy notice.
 - Report mismatch replaces Confirm. Old acknowledgements remain readable. Neither changes a verdict.
 - Signup fails on `127.0.0.1`. Use `http://localhost:3000`.
 - Atlas contains test scans and one older scan incorrectly marked compliant.
 - OCR misses the consumer care details in `test1.jpg`. Generic names often go undetected.
-- OCR missed the printed 94g and read 949g in the recorded offline sample. Untrusted quantity and font evidence require review.
+- OCR missed the printed 94g and read 949g in the recorded offline sample. Untrusted quantity readings require review.
 - Numeral height (Rule 7) is not assessed; it needs physical measurement.
-  The engine still computes an estimate that can affect the stored verdict.
+  New scans omit the font check. Historical verdicts are unchanged.
 - isLabel is unknown. The gate rejects unreadable text and can accept unrelated images with text.
 - History search and status filter apply to the current page. The API supports JPEG and PNG, not WebP.
 - The first PDF export can fail. The cause is unconfirmed.
@@ -99,6 +108,6 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 
 ## Next steps
 
-1. Review the saved Gits suggestions. Refresh and reopen from History to check the mismatch badge and unchanged verdict.
-2. Check both exports and compare the e9sd manufacturer and quantity against the photo.
-3. Review the evidence and rerun offline checks before approving promotion. Keep `task/extraction-report-fix` as the fallback.
+1. Rehearse guest claim, complaint tracking and admin resolution with separate accounts.
+2. Check inspector approval, a multi-product visit, GPS refusal and both document downloads.
+3. Test more brands after the fragment fix and set a retention policy before public release.

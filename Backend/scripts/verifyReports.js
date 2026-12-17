@@ -93,10 +93,10 @@ async function main() {
       }
       assert(text.includes('Evidence unavailable'));
       if (name === 'all-read') assert(text.includes('100g') && !text.includes('Not detected'));
-      else assert(text.includes('Not detected'));
+      else if (!advice && !confirmed && name !== 'mismatch') assert(text.includes('Not detected'));
       assert.doesNotMatch(text, /Rule[s]?\s*7\b|Numeral height|fontSize|Measurement unavailable/i);
       const unwrapped = text.replace(/\s+/g, ' ');
-      const notice = 'AI reader was unavailable (timed out); showing the OCR reading.';
+      const notice = 'AI reader unavailable. Showing OCR results only.';
       assert.equal(unwrapped.split(notice).length - 1, ['timeout', 'error'].includes(name) ? 1 : 0);
       const flagged = name === 'visible-mrp-fail';
       assert.equal(unwrapped.includes('Verdict: Violations flagged'), flagged);
@@ -109,7 +109,7 @@ async function main() {
       assert.equal(unwrapped.includes('All Rule 6 declarations read. Pending officer sign-off.'), name === 'all-read');
       if (name === 'all-read') assert(!unwrapped.includes('Manual checks:'));
       if (name === 'exemptions') {
-        assert(unwrapped.includes('Not applicable (domestic product)'));
+        assert(!unwrapped.includes('Country of origin'));
         assert(unwrapped.includes('AI-read: GITS'));
       }
       if (name === 'unavailable-font') {
@@ -128,7 +128,7 @@ async function main() {
         assert(unwrapped.includes('No recorded violations'));
         if (name === 'disagreement') assert(unwrapped.includes('Rs 75'));
       }
-      assert(unwrapped.includes('Manufacturer / packer'));
+      assert.equal(unwrapped.includes('Manufacturer / packer'), ['all-read', 'exemptions'].includes(name));
       assert(text.includes('customField'));
       assert(text.includes('Mock exemption'));
       assert(text.includes('Missing declarations are listed under Findings requiring review'));

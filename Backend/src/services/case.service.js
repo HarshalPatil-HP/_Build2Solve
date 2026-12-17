@@ -8,7 +8,9 @@ const createCase = async ({ scanId, inspectorId, complaintId, notes }) => {
   const scan = await Scan.findById(scanId);
   if (!scan) throw new ApiError(404, 'Scan not found', 'NOT_FOUND');
   if (complaintId) {
-    const complaint = await Complaint.findById(complaintId);
+    const complaint = await Complaint.findOne({
+      _id: complaintId, $or: [{ raisedBy: inspectorId }, { assignedInspectorId: inspectorId }],
+    });
     if (!complaint) throw new ApiError(404, 'Complaint not found', 'NOT_FOUND');
     if (complaint.scanId.toString() !== scanId) throw new ApiError(400, 'Complaint does not belong to this scan', 'VALIDATION_ERROR');
   }

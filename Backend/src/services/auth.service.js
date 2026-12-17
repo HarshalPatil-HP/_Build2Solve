@@ -14,6 +14,7 @@ const signToken = (user) =>
 
 const sanitizeUser = (user) => ({
   id: user._id,
+  status: user.status || 'active',
   name: user.name,
   email: user.email,
   role: user.role,
@@ -35,10 +36,12 @@ const signup = async ({ name, email, password, role, companyId }) => {
     name,
     email: email.toLowerCase(),
     passwordHash,
+    status: role === 'inspector' ? 'pending' : 'active',
     role,
     companyId: role === 'company' ? companyId : null,
   });
 
+  if (role === 'inspector') return { user: sanitizeUser(user) };
   const token = signToken(user);
   return { user: sanitizeUser(user), token };
 };
@@ -65,8 +68,23 @@ const login = async ({ email, password }) => {
   const match = await bcrypt.compare(password, user.passwordHash);
   if (!match) throw new ApiError(401, 'Invalid email or password', 'INVALID_CREDENTIALS');
 
+  if (user.status === 'pending') {
+    throw new ApiError(403, 'Awaiting administrator approval', 'APPROVAL_PENDING');
+  }
   const token = signToken(user);
   return { user: sanitizeUser(user), token };
 };
 
-module.exports = { signup, login, createStaff };
+const inspectorFields = 'name email status createdAt';
+const listInspectors = () => User.find({ role: 'inspector' }).select(inspectorFields).sort({ createdAt: -1 });
+const approveInspector = async id => {
+  const inspector = await User.findOneAndUpdate(
+    { _id: id, role: 'inspector', status: 'pending' },
+    { $set: { status: 'active' } },
+    { new: true, projection: inspectorFields },
+  );
+  if (!inspector) throw new ApiError(404, 'Pending inspector not found', 'NOT_FOUND');
+  return inspector;
+};
+
+module.exports = { signup, login, createStaff, listInspectors, approveInspector };

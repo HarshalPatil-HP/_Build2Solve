@@ -19,7 +19,7 @@ function readingStatus(field) {
   return fieldDisplayStatus(field.ruleStatus);
 }
 
-export default function ScanResultCard({ scanData, role, onFileComplaint, onLockCase, onMismatch, reporting }) {
+export default function ScanResultCard({ scanData, hideReports = false, role, onFileComplaint, onLockCase, onMismatch, reporting }) {
   const [activeImageIdx, setActiveImageIdx] = useState(0);
 
   if (!scanData) return null;
@@ -53,7 +53,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
             declaration={declarations.includes(field.fieldName)}
             extractedValue={field.value == null ? null : String(field.value)}
             isOwner={isOwner} reporting={reporting}
-            onMismatch={onMismatch && !field.domestic && field.readBy && declarations.includes(field.fieldName)
+            onMismatch={!hideReports && onMismatch && !field.domestic && field.readBy && declarations.includes(field.fieldName)
               ? () => onMismatch(field.fieldName) : undefined} />
         ))}
       </section>
@@ -89,7 +89,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
             <h2 className="text-xl font-extrabold">{banner.title}</h2>
             <p className="text-xs text-white/90">{banner.subtitle}</p>
             {['timeout', 'error'].includes(geminiStatus) && (
-              <p className="mt-2 text-sm">AI reader was unavailable (timed out); showing the OCR reading.</p>
+              <p className="mt-2 text-sm">AI reader unavailable. Showing OCR results only.</p>
             )}
             <details className="mt-2 text-xs">
               <summary className="cursor-pointer">Technical details</summary>
@@ -99,7 +99,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
           </div>
         </div>
 
-        <div className="flex items-center gap-2">
+        {!hideReports && <div className="flex items-center gap-2">
           <ReportDownloadButton scanId={scanId} format="pdf"
             className="flex items-center gap-1.5 rounded-lg bg-white/20 hover:bg-white/30 px-3 py-2 text-xs font-bold backdrop-blur-xs transition-colors"
           >
@@ -112,7 +112,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
             <FileText className="h-4 w-4" />
             <span>DOCX</span>
           </ReportDownloadButton>
-        </div>
+        </div>}
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 lg:divide-x divide-border">
@@ -170,9 +170,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
               <p className="text-xs text-text-secondary leading-normal">
                 FSSAI License: <span className="font-mono font-bold text-text-primary">{supplementaryMetadata.fssaiLicenseNumbers.join(', ')}</span>
               </p>
-              <p className="text-[10px] text-text-secondary italic">
-                Note: Food manufacturer address is governed by FSSA 2006 (Exempt under LM Rule 6(a)).
-              </p>
+
             </div>
           )}
         </div>
@@ -225,6 +223,7 @@ export default function ScanResultCard({ scanData, role, onFileComplaint, onLock
 ScanResultCard.propTypes = {
   onMismatch: PropTypes.func,
   reporting: PropTypes.bool,
+  hideReports: PropTypes.bool,
   scanData: PropTypes.object.isRequired,
   role: PropTypes.string,
   onFileComplaint: PropTypes.func,

@@ -5,15 +5,16 @@
 const mongoose = require('mongoose');
 
 const scanSchema = new mongoose.Schema({
+  guestDigest: { type: String, select: false },
   scannedBy: {
     type: mongoose.Schema.Types.ObjectId,
     ref: 'User',
-    required: true,
+    required() { return this.scannerRole !== 'guest'; },
     index: true,
   },
   scannerRole: {
     type: String,
-    enum: ['user', 'company', 'inspector'],
+    enum: ['user', 'company', 'inspector', 'guest'],
     required: true,
     index: true,
   },

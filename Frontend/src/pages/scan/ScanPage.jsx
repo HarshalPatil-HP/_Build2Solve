@@ -1,26 +1,25 @@
 import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import ImageUploader from '../../components/scan/ImageUploader';
 import ScanLoadingState from '../../components/scan/ScanLoadingState';
 import { adaptScanResponse, scanErrorMessage } from '../../services/scanAdapter';
 import { scanService } from '../../services/scanService';
-import { Shield, Sparkles, ChevronDown, ChevronUp, AlertCircle } from 'lucide-react';
+import { Shield, Sparkles, AlertCircle } from 'lucide-react';
 
-export default function ScanPage() {
+export default function ScanPage({ guest = false }) {
   const [images, setImages] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
-  const [showMetadata, setShowMetadata] = useState(false);
 
   const [metadata, setMetadata] = useState({
     productName: '',
     category: 'other', // 'food' | 'cosmetics' | 'electronics' | 'other'
-    packageWidthCm: '',
-    packageHeightCm: '',
     isImported: false,
   });
 
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  const visit = !guest && params.get('inspection');
 
   const handleMetadataChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -50,17 +49,16 @@ export default function ScanPage() {
 
       if (metadata.productName) formData.append('productName', metadata.productName);
       if (metadata.category) formData.append('category', metadata.category);
-      if (metadata.packageWidthCm) formData.append('packageWidthCm', metadata.packageWidthCm);
-      if (metadata.packageHeightCm) formData.append('packageHeightCm', metadata.packageHeightCm);
       formData.append('isImported', metadata.isImported ? 'true' : 'false');
       formData.append('useAi', 'true');
 
-      const response = await scanService.createScan(formData);
+      const response = await scanService.createScan(formData, guest);
       const scan = response.data || response;
       const scanId = adaptScanResponse(response).scanId;
       if (!scanId) throw new Error('The server returned no scan ID. Please try again.');
 
-      navigate(`/scan/${scanId}/result`, { state: { scan } });
+      const base = guest ? '/try/' : '/scan/';
+      navigate(base + scanId + '/result', { state: { scan, visit } });
     } catch (err) {
       setError(scanErrorMessage(err));
       setLoading(false);
@@ -73,7 +71,8 @@ export default function ScanPage() {
 
   return (
     <div className="max-w-4xl mx-auto space-y-6">
-      {/* Header Info */}
+      {guest && <p>Scan without signing in. To file a complaint, sign in within one hour in this browser.</p>}
+      {visit && <p>Inspection in progress. This product will be linked to your visit.</p>}
       <div className="rounded-2xl border border-border bg-surface p-6 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4">
         <div className="space-y-1">
           <div className="flex items-center gap-2">
@@ -149,53 +148,6 @@ export default function ScanPage() {
             ))}
           </fieldset>
 
-          {/* Optional Package Metadata Toggle */}
-          <div className="border-t border-border pt-4">
-            <button
-              type="button"
-              onClick={() => setShowMetadata(!showMetadata)}
-              className="flex items-center justify-between w-full text-left text-xs font-bold text-primary hover:underline py-1"
-            >
-              <span>Optional package dimensions</span>
-              {showMetadata ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            </button>
-
-            {showMetadata && (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-4 text-xs">
-                <div>
-                  <label className="block font-semibold text-text-primary mb-1">
-                    Package Display Width (cm)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    name="packageWidthCm"
-                    value={metadata.packageWidthCm}
-                    onChange={handleMetadataChange}
-                    placeholder="e.g. 15.0"
-                    className="w-full rounded-lg border border-border bg-bg px-3 py-2 focus:border-primary focus:bg-surface focus:outline-none"
-                  />
-                </div>
-
-                <div>
-                  <label className="block font-semibold text-text-primary mb-1">
-                    Package Display Height (cm)
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    name="packageHeightCm"
-                    value={metadata.packageHeightCm}
-                    onChange={handleMetadataChange}
-                    placeholder="e.g. 22.0"
-                    className="w-full rounded-lg border border-border bg-bg px-3 py-2 focus:border-primary focus:bg-surface focus:outline-none"
-                  />
-                </div>
-
-
-              </div>
-            )}
-          </div>
         </div>
 
         <p id="gemini-notice" className="text-sm text-text-secondary">

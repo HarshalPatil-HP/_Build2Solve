@@ -4,9 +4,8 @@ const signupSchema = Joi.object({
   name: Joi.string().trim().min(2).max(100).required(),
   email: Joi.string().email().required(),
   password: Joi.string().min(8).required(),
-  // Staff roles must be provisioned by an authenticated administrator, never
-  // through a public endpoint.
-  role: Joi.string().valid('user', 'company').required(),
+  // Inspectors can apply, but no token is issued until admin approval.
+  role: Joi.string().valid('user', 'company', 'inspector').required(),
   companyId: Joi.when('role', {
     is: 'company',
     then: Joi.string().hex().length(24).required(),

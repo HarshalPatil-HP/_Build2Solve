@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { loadHistoryPage } from '../../services/history';
 import StatusPill from '../../components/common/StatusPill';
-import { Search, Filter, Calendar, FileText, ChevronLeft, ChevronRight, Loader2, Camera } from 'lucide-react';
+import { Search, Filter, Calendar, ChevronLeft, ChevronRight, Loader2, Camera } from 'lucide-react';
 import { format } from 'date-fns';
 
 export default function HistoryPage() {
@@ -157,14 +157,7 @@ export default function HistoryPage() {
                     to={`/scan/${scanId}/result`}
                     className="flex-1 sm:flex-none rounded-lg border border-border bg-bg px-3 py-1.5 text-center text-xs font-bold text-text-primary hover:bg-surface hover:text-primary transition-colors"
                   >
-                    View Docket
-                  </Link>
-                  <Link
-                    to={`/scan/${scanId}/result`}
-                    className="rounded-lg bg-primary/10 p-2 text-primary hover:bg-primary/20 transition-colors"
-                    title="Open result for report downloads"
-                  >
-                    <FileText className="h-4 w-4" />
+                    View result
                   </Link>
                 </div>}
               </div>
