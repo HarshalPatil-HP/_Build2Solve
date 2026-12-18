@@ -18,6 +18,19 @@ async function main() {
     return JSON.stringify({ fields });
   });
   assert.equal(response.ok, true);
+  for (const count of [1, 2]) {
+    const checked = await extractGemini(Array(count).fill(panels[0]), {
+      env: { ...env, GEMINI_MAX_EDGE: '800' },
+      client: async ({ parts }) => {
+        const images = parts.filter(p => p.inlineData);
+        assert.equal(images.length, 2);
+        assert.equal(parts[3].text.includes('Contrast view'), count === 1);
+        return JSON.stringify({ fields });
+      },
+    });
+    assert.equal(checked.ok, true);
+  }
+  console.log('PASS: single photo gets contrast view, two panels stay separate');
   const compare = (value, imageIndex, ai) => compareField(ai.fieldName, { value, imageIndex }, ai, 2);
   assert.equal(compare('94g', 0, qty).source, 'both');
   assert.equal(compare('949g', 0, qty).reviewRequired, true);

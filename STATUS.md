@@ -1,5 +1,15 @@
 ## Done and verified
 
+- [Short classroom demo guide](docs/DEMO_QUICKSTART.md). Stay on task/adaptive-ocr.
+- Seven standalone Gemini sample requests returned HTTP 200 (5.31–9.30 s each).
+  The first three returned 100g, 94g and 10 kg. Sideways test2 returned 118 g,
+  35/- and 09/08/26. These are reader outputs, not full scan verdicts.
+  No Atlas or Cloudinary writes. Updated browser flow and admin credentials UNTESTED.
+- Backend npm run test:core and node scripts/verifyConfirm.js passed date and expiry
+  checks. verifyGemini, verifyGeminiPipeline, verifyRecovery, verifyReports,
+  verifyGuest and verifyWorkflow passed offline. The new contrast view is bounded
+  to one single-panel request when resizing is enabled at 800 px or above.
+
 - task/adaptive-ocr adds a local second pass after the readability gate. Original
   images still go to the primary readers. The retry enlarges high-contrast text
   lines and requires two crop readings to agree before filling a missing field.

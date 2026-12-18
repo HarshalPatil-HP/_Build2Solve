@@ -102,6 +102,9 @@ async function verifyExtraction() {
     assert.equal(junk.fields.mfgDate, null);
     assert.equal((await extract('M.R.P. Rs 85.00')).fields.mrp, 'M.R.P. Rs 85.00');
     assert.equal((await extract('MFD: Jan 2026')).fields.mfgDate, 'Jan 2026');
+    assert.equal((await extract('MFG: 09/08/26\nUSE BY: 07/12/26')).fields.mfgDate, '09/08/26');
+    assert.equal((await extract('USE BY: 07/12/26')).fields.mfgDate, null);
+    assert.equal((await extract('MFD 31/02/26')).fields.mfgDate, null);
     const below = await extract('NET WEIGHT\n100g');
     assert.equal(below.fields.netQuantity, '100g');
     for (const text of ['NETQTY: 949g', prefix + ' wg', '0g', 'NET WT 0g', 'NET WT 20g each']) {

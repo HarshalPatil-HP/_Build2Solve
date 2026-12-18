@@ -17,6 +17,9 @@ async function geminiClient({ key, model, parts, signal, onStatus }) {
     method: 'POST', signal, redirect: 'error',
     headers: { 'content-type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({ contents: [{ parts }], generationConfig: {
+      ...(/^gemini-3[.-]/.test(model) && {
+        mediaResolution: 'MEDIA_RESOLUTION_HIGH', thinkingConfig: { thinkingLevel: 'LOW' },
+      }),
       responseMimeType: 'application/json', responseJsonSchema: schema,
     } }),
   });
@@ -78,6 +81,10 @@ async function extractGemini(panels, { client = geminiClient, env = process.env,
         'Include the printed field heading and value together in each verbatim quote. Never add a missing heading.',
         'Never guess. If absent use null for value, quote and imageIndex. A blank MRP is absent.',
         'Inspect every panel, including small print near the bottom. Recheck unclear digits against the photo.',
+        'Read sideways text upright. Compare creased or faint areas with the alternate view if provided. Both views are the same panel.',
+        'Find the price/date stamp separately from its headings. Ignore blank stamp areas, licence numbers, batch codes, unit sale price and serving sizes.',
+        'For mrp copy only the printed pack price including its decimal digits. For mfgDate copy the printed MFG, MFD or packed-on date exactly.',
+        'Do not invent digits under glare. If views are ambiguous, leave the field null.',
         'Use the NET WEIGHT, NET WT, NET QTY or NET CONTENT amount, never recipe, price or nutrition numbers. Keep the unit.',
         'For manufacturing date exclude expiry and best-before dates. For consumer care extract a complete phone or email.',
         'Copy the full printed company name with legal suffix, excluding address. Quote its heading and name only.',
@@ -103,6 +110,18 @@ async function extractGemini(panels, { client = geminiClient, env = process.env,
           }
         }
         parts.push({ text: 'Panel ' + index }, { inlineData: { mimeType, data: buffer.toString('base64') } });
+        // One extra view in the same request, only for a single photo. Bound
+        // bytes and dimensions so multi-panel requests stay small on mobile.
+        if (panels.length === 1 && edge >= 800) {
+          const size = Math.min(edge, 1600);
+          const detail = await sharp(panel.buffer).autoOrient()
+            .resize(size, size, { fit: 'inside' }).flatten({ background: 'white' })
+            .greyscale().normalize().sharpen({ sigma: 1 }).jpeg({ quality: 88 }).toBuffer();
+          if (detail.length <= 450000) {
+            parts.push({ text: 'Contrast view of panel 0. Same panel index 0.' },
+              { inlineData: { mimeType: 'image/jpeg', data: detail.toString('base64') } });
+          }
+        }
       }
       checkDeadline();
       // Keep only a numeric status and fixed categories, never provider text.

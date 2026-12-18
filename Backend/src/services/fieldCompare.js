@@ -23,6 +23,15 @@ function canonical(field, input) {
     return m ? decimal(m[1], 0) : null;
   }
   if (field === 'mfgDate') {
+    // Day-first pack stamps. Keep a short year distinct from a four-digit year.
+    const stamp = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/);
+    if (stamp) {
+      const [, day, month, year] = stamp;
+      const calendarYear = year.length === 2 ? 2000 + Number(year) : Number(year);
+      if (!calendarYear || +month < 1 || +month > 12 || +day < 1 ||
+          +day > new Date(Date.UTC(calendarYear, +month, 0)).getUTCDate()) return null;
+      return [year, +month, +day].join('-');
+    }
     const m = text.match(/^(\d{4})[-/](\d{1,2})(?:[-/](\d{1,2}))?$/);
     const monthYear = text.match(/^(\d{1,2})[-/](\d{4})$/);
     const named = text.match(/^(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)[ -]*(\d{4})$/);

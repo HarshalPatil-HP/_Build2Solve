@@ -1,4 +1,5 @@
 const { Rule } = require('../models');
+const { canonical } = require('./fieldCompare');
 
 const DEFAULT_PATTERNS = {
   // Accept common OCR substitutions (S/5, I/1) but retain the price marker
@@ -95,7 +96,7 @@ const extractFields = async (ocrResults, category = 'all') => {
   const patterns = { ...DEFAULT_PATTERNS };
   for (const rule of regexRules) {
     // Keep company and contact anchoring consistent even with older seeded regexes.
-    if (!rule.fieldName || !rule.validationPattern || ['manufacturer', 'consumerCare'].includes(rule.fieldName)) continue;
+    if (!rule.fieldName || !rule.validationPattern || ['manufacturer', 'consumerCare', 'mfgDate'].includes(rule.fieldName)) continue;
     try { patterns[rule.fieldName] = new RegExp(rule.validationPattern, 'i'); } catch { /* ignore invalid admin regex */ }
   }
 
@@ -111,6 +112,12 @@ const extractFields = async (ocrResults, category = 'all') => {
       for (const match of allMatches(rawText, pattern, field)) {
         const matchedBlocks = wordsIn(words, match.index, match.index + match.value.length);
         if (field === 'netQuantity' && !isDeclaredQuantity(rawText, match, words, matchedBlocks)) continue;
+        if (field === 'mfgDate') {
+          // Never promote a bare expiry, best-before or batch number to MFG.
+          const prefix = rawText.slice(Math.max(0, match.index - 45), match.index);
+          if (!/\b(?:mfg|mfd|pkd|packed on|manufactured on|manufacturing date)\b[.:\s-]*$/i.test(prefix) ||
+              !canonical(field, match.value)) continue;
+        }
         // OCR sometimes drops the company line or reads a currency glyph as a digit.
         if (field === 'manufacturer' && /^(?:ltd|pvt|limited|private limited|plot no|industrial area)\b/i.test(match.value)) continue;
         if (field === 'mrp' && /^[ \t]*:/.test(rawText.slice(match.index + match.value.length))) continue;

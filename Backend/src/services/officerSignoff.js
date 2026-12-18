@@ -4,10 +4,10 @@ const labels = require('../../../Frontend/src/shared/scanFieldLabels.json');
 const cues = {
   netQuantity: /\bnet\s*(?:wt|weight|qty|quantity|contents?)\b/,
   mrp: /\bm\.?r\.?p\b|\brs\b|₹/,
-  mfgDate: /\b(?:mfd|mfg|pkd|packed\s+on)\b/,
+  mfgDate: /\b(?:mfd|mfg|pkd|packed\s+on|manufactured\s+on|manufacturing\s+date)\b/,
   manufacturer: /\b(?:manufactured|marketed|packed)\s+by\b/,
   consumerCare: /\b(?:call|e-?mail|consumer\s+care)\b/,
-  genericName: /\b(?:generic\s+name|name of (?:the )?(?:commodity|product)|product name)\b/,
+  genericName: /\b(?:generic\s+name|name of (?:the )?(?:commodity|product)|product name|proprietary food)\b/,
   countryOfOrigin: /\b(?:country of origin|made in)\b/,
 };
 
@@ -15,7 +15,7 @@ const cues = {
 const tokens = {
   netQuantity: /(?<![\w.,+-])\d+(?:\.\d+)?\s*(?:kg|gms?|g|ml|l)\b/g,
   mrp: /(?<![\w.,+-])\d+(?:\.\d{1,2})?(?!\w|[.,]\d)/g,
-  mfgDate: /(?<![\w/-])(?:\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}[-/]\d{4}|[a-z]+[ -]*\d{4})(?![\w/-])/g,
+  mfgDate: /(?<![\w/-])(?:\d{1,2}[/-]\d{1,2}[/-](?:\d{2}|\d{4})|\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}[-/]\d{4}|[a-z]+[ -]*\d{4})(?![\w/-])/g,
 };
 
 function supportedReading(name, value, quote) {
@@ -39,7 +39,9 @@ function supportedReading(name, value, quote) {
   }
   if (!tail) return false;
   if (!tokens[name]) return (canonical(name, tail) + ' ').startsWith(key + ' ');
-  const suffix = tail.replace(/^(?:\.(?!\d)|[:\s])*/, '');
+  // On paired stamps the first date belongs to MFD and the second to use-by.
+  const stamped = name === 'mfgDate' ? tail.replace(/^(?:&|and)\s*use by\s*:?\s*(?=\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\s*&\s*\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b)/, '') : tail;
+  const suffix = stamped.replace(/^(?:\.(?!\d)|[:\s])*/, '');
   const cleaned = name === 'mrp' ? suffix.replace(/^(?:rs\.?|₹|inr)\s*/, '') : suffix;
   const first = cleaned.match(tokens[name])?.[0];
   if (!first || !cleaned.startsWith(first)) return false;

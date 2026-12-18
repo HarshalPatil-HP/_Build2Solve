@@ -88,10 +88,19 @@ async function main() {
   const company = 'PepsiCo India Holdings Pvt. Ltd.';
   const marketed = ai('manufacturer', company, 'MARKETED BY: PepsiCo India Holdings Pvt. Ltd.');
   assert.equal(projectReadings({ contractFields: [marketed] }).fields[0].effectiveStatus, 'pass');
+  for (const good of [
+    ai('mfgDate','09/08/26','MFD & USE BY: 09/08/26 & 07/12/26'),
+    ai('mrp','35/-','MRP Rs. 35/-'),
+    ai('genericName','NAMKEEN','PROPRIETARY FOOD - NAMKEEN'),
+  ]) assert.equal(projectReadings({ contractFields: [good] }).fields[0].effectiveStatus, 'pass');
+  console.log('PASS: day-first paired stamp, MRP slash price and proprietary food heading');
   const rows = [qty, ai('mrp','85.00','MRP Rs 85'), ai('mfgDate','2026-09','PKD 09/2026'),
     ai('consumerCare','1800224020','Call 1800 22 4020'), ai('manufacturer','ABC','Packed by ABC'),
     ai('genericName','Soap','Generic name: Soap'), ai('countryOfOrigin','India','Made in India')];
   for (const bad of [
+    ai('mfgDate','07/12/26','MFD & USE BY: 09/08/26 & 07/12/26'),
+    ai('mfgDate','07/12/26','USE BY: 07/12/26'),
+    ai('mfgDate','31/02/26','MFG: 31/02/26'),
     ai('manufacturer', 'Farmers', 'MFD. BY: Farmers'),
     { fieldName, value: '0g', ruleStatus: 'pass' },
     { fieldName, value: null, ruleStatus: 'pass' },
