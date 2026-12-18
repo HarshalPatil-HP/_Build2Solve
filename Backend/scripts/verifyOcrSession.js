@@ -22,6 +22,18 @@ async function main() {
   assert.deepEqual([starts, stops], [1, 1]);
   await assert.rejects(runOcr(''), /fixture/);
   assert.deepEqual([starts, stops], [2, 2]);
-  console.log('PASS: one worker per panel set, separate sessions, cleanup on error');
+  const { readPanels } = require('../src/services/panelReader');
+  const read = async (file, i, worker) => {
+    const result = await worker.read(file);
+    if (!i) await new Promise(resolve => setTimeout(resolve, 10));
+    return result.rawText;
+  };
+  const panels = ['front', 'back', 'stamp', 'side'];
+  const batches = await Promise.all([readPanels(panels, read, true), readPanels(panels, read, true)]);
+  assert.deepEqual(batches, [panels, panels]);
+  assert.deepEqual([starts, stops], [5, 5]);
+  await assert.rejects(readPanels(['front', ''], read, true), /fixture/);
+  assert.deepEqual([starts, stops], [7, 7]);
+  console.log('PASS: ordered panels, one extra worker across requests, cleanup on error');
 }
 main().finally(() => mock.restoreAll());

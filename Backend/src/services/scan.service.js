@@ -4,7 +4,7 @@ const { uploadImage } = require('../config/cloudinary');
 const { Scan, Product, Violation, User, Company, Report, Rule } = require('../models');
 const { ApiError, getImageDimensions } = require('../utils');
 const { getPagination, paginatedResponse } = require('../utils/pagination.util');
-const { createOcrSession } = require('./ocr.service');
+const { readPanels } = require('./panelReader');
 const { extractFields } = require('./extraction.service');
 const { recoverMissing, applyRecovered } = require('./ocrRecovery');
 const { extractGemini } = require('./geminiExtractor');
@@ -65,7 +65,6 @@ const createScan = async (req) => {
   const timings = { ocrMs: [], cloudinaryMs: null, rulesAndSaveMs: null,
     geminiStatus: 'skipped', geminiMs: null, geminiErrorClass: null, geminiHttpStatus: null,
     geminiAcceptedFieldCount: 0, geminiSuggestionCount: 0 };
-  const ocr = createOcrSession();
   let aiController;
   let aiStarted;
   try {
@@ -104,7 +103,6 @@ const createScan = async (req) => {
   }
 
   const effectiveCategory = product?.category || category;
-  const ocrResults = [];
   const copies = [];
   let pendingAi;
   const consent = req.body.useAi === true || req.body.useAi === 'true';
@@ -125,27 +123,24 @@ const createScan = async (req) => {
       return result;
     });
   }
-  // OCR is intentionally sequential: four simultaneous Tesseract workers can
-  // exhaust a small hosted instance and cause a scan request to crash.
-  for (const [imageIndex, file] of files.entries()) {
+  const ocrResults = await readPanels(files, async (file, imageIndex, ocr) => {
     const dimensions = getImageDimensions(file.buffer);
     if (!dimensions?.height) throw new ApiError(400, `Could not read dimensions for image ${imageIndex + 1}`, 'INVALID_IMAGE');
-    copies.push(prepareUpload(file.buffer));
+    copies[imageIndex] = prepareUpload(file.buffer);
     const ocrStarted = Date.now();
     const { rawText, blocks } = await ocr.read(file.buffer);
-    timings.ocrMs.push(Date.now() - ocrStarted);
+    timings.ocrMs[imageIndex] = Date.now() - ocrStarted;
     // This catches blank or unreadable images, not unrelated images containing text.
     if (blocks.length < MIN_OCR_WORDS || rawText.trim().length < MIN_OCR_CHARS) {
       throw new ApiError(422, `Image ${imageIndex + 1} (index ${imageIndex}) is unreadable; provide a clear label image`, 'UNREADABLE_OR_NON_LABEL_IMAGE');
     }
-    ocrResults.push({
+    return {
       rawText,
       imageIndex,
       dimensions,
       blocks: blocks.map((block) => ({ ...block, imageIndex, imageHeightPx: dimensions.height })),
-    });
-  }
-  await ocr.close();
+    };
+  });
   const rawText = ocrResults.map((result, index) => `--- Image ${index + 1} ---\n${result.rawText}`).join('\n\n');
   // Every panel passed. Overlap network transfer with extraction and any remaining AI work.
   const readFields = async () => {
@@ -289,7 +284,6 @@ const createScan = async (req) => {
   } finally {
     // Stop preparation or fetch if the OCR gate or another scan stage failed.
     aiController?.abort();
-    await ocr.close();
     if (aiController && timings.geminiMs === null) {
       // The scan stopped before Gemini settled. Do not wait for cancellation.
       timings.geminiStatus = 'error';

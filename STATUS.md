@@ -1,5 +1,10 @@
 ## Done and verified
 
+- Four local Balaji panels via readPanels, sequential vs automatic parallel OCR
+  took 36.498 s vs 26.363 s with identical output. End-to-end latency UNTESTED.
+  Backend node scripts/verifyOcrSession.js passed ordering, concurrency and cleanup.
+  node scripts/verifyGeminiPipeline.js passed the upload gate and original image checks.
+
 - Backend npm run test:core and node scripts/verifyConfirm.js passed Net Qt.,
   MKT. BY and proprietary food fixtures. A bare 9258 still requires review.
   Fresh provider scans after this change are UNTESTED.
