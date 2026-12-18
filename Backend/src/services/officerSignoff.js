@@ -2,10 +2,10 @@ const { FIELDS, canonical, normalize } = require('./fieldCompare');
 const labels = require('../../../Frontend/src/shared/scanFieldLabels.json');
 
 const cues = {
-  netQuantity: /\bnet\s*(?:wt|weight|qty|quantity|contents?)\b/,
+  netQuantity: /\bnet\s*(?:wt|weight|qty?|quantity|contents?)\b/,
   mrp: /\bm\.?r\.?p\b|\brs\b|₹/,
   mfgDate: /\b(?:mfd|mfg|pkd|packed\s+on|manufactured\s+on|manufacturing\s+date)\b/,
-  manufacturer: /\b(?:manufactured|marketed|packed)\s+by\b/,
+  manufacturer: /\b(?:manufactured|marketed|packed|mkt\.?|mktd\.?)\s*by\b/,
   consumerCare: /\b(?:call|e-?mail|consumer\s+(?:care|services?)|customer\s+care|helpline|toll[ -]?free)\b/,
   genericName: /\b(?:generic\s+name|name of (?:the )?(?:commodity|product)|product name|proprietary food)\b/,
   countryOfOrigin: /\b(?:country of origin|made in)\b/,
@@ -24,6 +24,8 @@ const commodity = /^(?:namkeen|bhujia|potato chips|biscuits?|cookies|wheat flour
 
 function supportedReading(name, value, quote, scan, panel) {
   const text = normalize(quote);
+  if (name === 'genericName' && /^proprietary food\s*[-:]\s*/.test(text) &&
+      text === normalize(value) && commodity.test(text.replace(/^proprietary food\s*[-:]\s*/, ''))) return true;
   const cue = cues[name].exec(text);
   if (!cue && name === 'genericName') return text === normalize(value) && commodity.test(text);
   if (!cue && name === 'consumerCare' && Number.isInteger(panel)) {

@@ -41,7 +41,7 @@ async function findLines(buffer) {
 
 function candidate(text) {
   const line = text.trim();
-  const qty = line.match(/^net\s*(?:wt|we[i1l]ght|qty|quantity|contents?)\.?\s*:?\s*(\d+(?:\.\d+)?\s*(?:kg|gms?|g|ml|l))$/i);
+  const qty = line.match(/^net\s*(?:wt|we[i1l]ght|qty?|quantity|contents?)\.?\s*:?\s*(\d+(?:\.\d+)?\s*(?:kg|gms?|g|ml|l))$/i);
   if (qty) {
     // Never let a second-pass crop alone grant the small-package exemption.
     const amount = parseFloat(qty[1]) * (/(?:kg|(?<!m)l)$/i.test(qty[1]) ? 1000 : 1);

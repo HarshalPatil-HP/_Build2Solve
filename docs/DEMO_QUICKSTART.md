@@ -11,7 +11,7 @@ Repo root se do PowerShell terminals kholo. Branch `git branch --show-current` m
 | Backend | `cd Backend` phir `npm start` |
 | Frontend | `cd Frontend` phir `npm run dev` |
 
-[Health](http://localhost:5000/api/health) check karo, phir [Home](http://localhost:3000/) kholo. Port 3000 busy hai toh pehle existing page check karo. Roles ke liye separate Chrome profiles use karo.
+[Health](http://localhost:5000/api/health) check karo. Frontend terminal mein Vite ka **Local** URL kholo. Port 3000 busy ho toh Vite automatically 3001 ya agla free port lega. Neeche ke links mein bhi wahi port use karo. Roles ke liye separate Chrome profiles use karo.
 
 ## 2. Accounts pehle set karo
 

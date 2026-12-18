@@ -1,5 +1,11 @@
 ## Done and verified
 
+- Backend npm run test:core and node scripts/verifyConfirm.js passed Net Qt.,
+  MKT. BY and proprietary food fixtures. A bare 9258 still requires review.
+  Fresh provider scans after this change are UNTESTED.
+- Vite with localhost:3000 occupied selected localhost:3001. A local mock API
+  received /api/health through the proxy. Frontend npm run build passed.
+
 - [Friend's code map](docs/CODE_MAP.md). Removed unused Vite assets, starter README
   and two generators that overwrite active pages and routing. Photo fixtures stay local.
 - Six fresh guest scans via the local website API and React adapter on 992e055.

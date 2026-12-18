@@ -12,7 +12,7 @@ const DEFAULT_PATTERNS = {
   // Anchor both phone and email to consumer-contact text on the label.
   consumerCare: /\b(?:(?:or[ \t]*)?call[ \t]*us[ \t]*at(?=\d)|call(?:\s+us)?|email(?:\s+us)?|feedback|consumer\s+(?:care|services?)|customer\s+care|contact|phone|tel(?:ephone)?)\s*(?:us\s+)?(?:at\s+)?[:.\-]?\s*([\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b|(?:1800(?:[ \t-]*\d){6}|[6-9](?:[ \t-]*\d){9})(?![ \t-]*\d))/i,
   genericName: /(?:generic\s+name|commodity|product\s+name|item\s+name|proprietary\s+food)(?:\s*[:\-–—]\s*|\s+)[a-z][a-z0-9 ,&()\-]{2,80}/i,
-  manufacturer: /\b(?:manufactured|marketed|packed)\s+by\b\s*[:\-]?\s*([a-z][a-z0-9 ,.&()\-]{3,160})/i,
+  manufacturer: /\b(?:manufactured|marketed|packed|mkt\.?|mktd\.?)\s*by\b\s*[:\-]?\s*([a-z][a-z0-9 ,.&()\-]{3,160})/i,
   countryOfOrigin: /(?:country of origin|made in|product of)\s*[:\s]*([a-z\s]+)/i,
 };
 const MRP_TAX_PHRASE = /(?:inclusive|incl\.?|[i1l]?n?cl)\s*(?:of|0f)?\s*(?:all|a[l1]{2})?\s*(?:tax(?:es)?|[jt]e?s[kx])/i;
@@ -54,7 +54,7 @@ const indexWords = (text, blocks) => {
 const wordsIn = (words, start, end) =>
   words.filter(word => word.start < end && word.end > start).map(word => word.block);
 
-const quantityHeading = /\bNET\s+(?:WT\.?|WEIGHT|QUANTITY|QTY|CONTENTS?)\b/gi;
+const quantityHeading = /\bNET\s+(?:WT\.?|WEIGHT|QUANTITY|QTY?|CONTENTS?)\b/gi;
 const otherQuantityContext = /\b(?:sugars?|fat|energy|per\s+serv(?:e|ing)|cook|add|each)\b/i;
 
 const isDeclaredQuantity = (text, match, words, boxes) => {

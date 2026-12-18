@@ -75,6 +75,11 @@ async function main() {
   assert.equal(check(phone), 'pass');
   assert.equal(check({ ...phone, evidence: { ...phone.evidence, imageIndex: 1 } }), 'needs-review');
   assert.equal(check(ai('genericName', 'NAMKEEN', 'NAMKEEN')), 'pass');
+  assert.equal(check(ai('genericName', 'PROPRIETARY FOOD - NAMKEEN', 'PROPRIETARY FOOD - NAMKEEN')), 'pass');
+  assert.equal(check(ai('manufacturer', 'Example Foods Ltd.', 'MKT. BY Example Foods Ltd.')), 'pass');
+  assert.equal(check(ai('netQuantity', '925 g', 'Net Qt. 925 g')), 'pass');
+  assert.equal(check(ai('netQuantity', '925 g', 'Net Qt. 9258')), 'needs-review');
+  console.log('PASS: abbreviated marketer, generic heading and Net Qt. with unit');
   assert.equal(check(ai('genericName', 'Biscuits', 'Ingredients: Biscuits')), 'needs-review');
   assert.equal(check(ai('genericName', 'FantasticBrand', 'FantasticBrand')), 'needs-review');
   assert.equal(check(ai('mfgDate', '11DEC26', 'PKD.: 11DEC26')), 'pass');
