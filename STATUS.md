@@ -1,5 +1,14 @@
 ## Done and verified
 
+- [Friend's code map](docs/CODE_MAP.md). Removed unused Vite assets, starter README
+  and two generators that overwrite active pages and routing. Photo fixtures stay local.
+- Six fresh guest scans via the local website API and React adapter on 992e055.
+  All six returned identical fields on reopen. Balaji read 6/6 then 5/6 (contact
+  missing). Kurkure test2 + test3 read 2/6. Gits read 3/6. Browser clicks UNTESTED.
+- Frontend npm run build and all eight verify scripts passed after cleanup.
+  Backend npm run test:core and verifyRecovery, verifyConfirm, verifyGuest,
+  verifyWorkflow, verifyGeminiPipeline and verifyReports passed offline.
+
 - Replayed the saved four-panel Balaji scan through projectReadings and the React
   Result card in memory. Six declarations read, zero needing attention, six pass
   labels and all six values visible. Officer sign-off and physical checks remain.
@@ -110,6 +119,11 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 - Reports. Backend `node scripts/verifyReports.js` checked generated PDF and DOCX text for suggestions and owner or viewer acknowledgements.
 
 ## Known limits
+
+- Two public Whole Truth 925 g labels returned zero accepted declarations.
+  Gemini reported error on both. Local OCR read 9258 and missed MKT. BY.
+  No price or date was printed in either blank stamp area. No evidence of why
+  the provider failed. Six live guest scans used, no additional requests.
 
 - On a slow hotspot, one Gits scan took 48 s. Cloudinary took 38 s and Gemini hit its 20 s timeout in parallel.
   Raising `GEMINI_TIMEOUT_MS` in the local `Backend/.env` allows more time for Gemini. It does not speed up Cloudinary.

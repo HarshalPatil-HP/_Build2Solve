@@ -4,6 +4,10 @@
 /*.jpg
 /*.jpeg
 /*.webp
+/test dada/*.jpeg
+/test dada/*.jpg
+/test dada/*.png
+/test dada/*.webp
 docs/spike-overlays/
 report-*
 ~$*
