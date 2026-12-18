@@ -166,3 +166,9 @@ The three-screen demo (Auth, Scan and Result) lives on `demo/auth-scan`.
 1. Rehearse guest claim, complaint tracking and admin resolution with separate accounts.
 2. Check inspector approval, a multi-product visit, GPS refusal and both document downloads.
 3. Test more brands after the fragment fix and set a retention policy before public release.
+
+## Scan history documentation
+
+- [Scan record](docs/scan-history/scan-record.md), [model references](docs/scan-history/references.md) and [frontend mapping](docs/scan-history/frontend.md) describe the existing implementation at 3588e13.
+- Static check with `git grep -n 'rows.filter' -- Frontend/src/pages/shared/HistoryPage.jsx` returned `26: const filteredScans = rows.filter(...)`.
+- Runtime UNTESTED. The history verification script could not load Vite in the documentation checkout.
