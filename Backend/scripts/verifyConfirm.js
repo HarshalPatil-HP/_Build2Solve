@@ -69,6 +69,18 @@ async function main() {
     value: null, status: 'needs-review', ruleStatus: 'needs-review',
   });
   const domestic = { fieldName: 'countryOfOrigin', ruleStatus: 'exempt', value: null };
+  const phone = ai('consumerCare', '+91-9876543210', '+91-9876543210');
+  const context = '--- Image 1 ---\nConsumer Care Executive\n--- Image 2 ---\nNutrition';
+  const check = row => projectReadings({ contractFields: [row], ocrRawText: context }).fields[0].effectiveStatus;
+  assert.equal(check(phone), 'pass');
+  assert.equal(check({ ...phone, evidence: { ...phone.evidence, imageIndex: 1 } }), 'needs-review');
+  assert.equal(check(ai('genericName', 'NAMKEEN', 'NAMKEEN')), 'pass');
+  assert.equal(check(ai('genericName', 'Biscuits', 'Ingredients: Biscuits')), 'needs-review');
+  assert.equal(check(ai('genericName', 'FantasticBrand', 'FantasticBrand')), 'needs-review');
+  assert.equal(check(ai('mfgDate', '11DEC26', 'PKD.: 11DEC26')), 'pass');
+  assert.equal(check(ai('mfgDate', '31FEB26', 'PKD.: 31FEB26')), 'needs-review');
+  assert.equal(check(ai('mfgDate', '11APR27', 'EXP: 11APR27')), 'needs-review');
+  console.log('PASS: standalone commodity, same-panel contact and compact packed date');
   const maker = { ...ai('manufacturer','GITS','Manufactured by GITS'), ruleStatus: 'exempt' };
   const projected = projectReadings({ contractFields: [domestic, maker,
     { fieldName: 'fontSize', ruleStatus: 'needs-review' }] });
@@ -120,7 +132,7 @@ async function main() {
   for (const viewer of [{ ...owner, role: 'inspector' }, { ...other, role: 'admin' }]) {
     const { filter } = await getScanReport(viewer, id);
     assert.equal(filter.generatedBy, viewer.userId);
-    assert.equal(filter.templateVersion, 7);
+    assert.equal(filter.templateVersion, 8);
     assert.deepEqual(filter.generatedAt, { $gt: entry.confirmedAt });
   }
   console.log('PASS: report lookup excludes older exports and other viewers');

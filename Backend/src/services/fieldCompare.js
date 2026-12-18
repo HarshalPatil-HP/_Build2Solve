@@ -23,6 +23,12 @@ function canonical(field, input) {
     return m ? decimal(m[1], 0) : null;
   }
   if (field === 'mfgDate') {
+    // Keep the printed year length. A compact date must still be a real day.
+    const compact = text.match(/^(\d{1,2})[\s.-]*([a-z]{3})[\s.-]*(\d{2}|\d{4})$/);
+    if (compact) {
+      const month = 'jan feb mar apr may jun jul aug sep oct nov dec'.split(' ').indexOf(compact[2]) + 1;
+      return month ? canonical(field, compact[1] + '/' + month + '/' + compact[3]) : null;
+    }
     // Day-first pack stamps. Keep a short year distinct from a four-digit year.
     const stamp = text.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{2}|\d{4})$/);
     if (stamp) {

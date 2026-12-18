@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import PropTypes from 'prop-types';
 import FieldStatusRow from './FieldStatusRow';
-import { AlertTriangle, XCircle, FileText, Download, AlertCircle, Lock, Building } from 'lucide-react';
+import { CheckCircle, AlertTriangle, XCircle, FileText, Download, AlertCircle, Lock, Building } from 'lucide-react';
 import { fieldDisplayStatus, adaptScanResponse, groupDeclarations } from '../../services/scanAdapter';
 import ReportDownloadButton from '../../components/scan/ReportDownloadButton';
 import fieldLabels from '../../shared/scanFieldLabels.json';
@@ -63,17 +63,22 @@ export default function ScanResultCard({ scanData, hideReports = false, role, on
   // Count exactly the badges rendered by group(), including legacy results.
   const visible = [...read, ...missing, ...checking, ...manual, ...quality, ...other];
   const failures = visible.filter(row => (row.displayStatus ?? readingStatus(row)) === 'fail');
-  const allRead = attention === 0 && read.some(row => row.displayStatus === 'pass');
+  const allRead = signoff?.allDeclarationsRead === true && attention === 0 && count > 0;
   const banner = failures.length ? {
     bg: 'bg-red-800 text-white',
     icon: <XCircle className="h-6 w-6" />,
     title: 'Violations flagged',
     subtitle: failures.map(row => label(row.fieldName)).join(' · '),
+  } : allRead ? {
+    bg: 'bg-emerald-800 text-white',
+    icon: <CheckCircle className="h-6 w-6" />,
+    title: 'Declaration reading complete',
+    subtitle: 'All Rule 6 declarations read. Pending officer sign-off.',
   } : {
     bg: 'bg-slate-800 text-white',
     icon: <AlertTriangle className="h-6 w-6" />,
     title: 'Needs review',
-    subtitle: allRead ? 'All Rule 6 declarations read. Pending officer sign-off.' : 'Check the outstanding declarations against the label.',
+    subtitle: 'Check the outstanding declarations against the label.',
   };
 
   return (

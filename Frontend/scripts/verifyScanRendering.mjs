@@ -81,6 +81,7 @@ try {
       ...['mrp', 'genericName', 'mfgDate', 'consumerCare'].map(fieldName => ({ fieldName, value: 'Read', ruleStatus: 'pass' }))],
     signoff: { allDeclarationsRead: true, manualChecks: ['Placement'] } };
   const passed = render(projected);
+  assert.match(passed, /Declaration reading complete/);
   assert.match(passed, />Report mismatch</);
   assert.match(passed, /AI-read/);
   assert.match(passed, />pass</);
@@ -91,6 +92,7 @@ try {
   const mismatch = render({ ...projected, confirmations: [{ fieldName: 'netQuantity', type: 'mismatch' }],
     signoff: { allDeclarationsRead: false, manualChecks: [] } });
   assert.match(mismatch, /Mismatch reported/);
+  assert.doesNotMatch(mismatch, /Declaration reading complete/);
   assert.doesNotMatch(mismatch, />Report mismatch<|Confirmed by you|Pending officer/);
   assert.doesNotMatch(mismatch.match(/<article[^>]*>[^]*?Net quantity[^]*?<\/article>/)?.[0].split('Net quantity').at(-1), />pass</);
   console.log('PASS: hidden font failure needs review, visible MRP failure flagged, complete declarations pending sign-off');

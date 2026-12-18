@@ -76,7 +76,7 @@ function content(scan, violations, viewerId) {
       ['Scan ID', String(scan._id || 'Unavailable')], ['Scan date', date(scan.createdAt)],
       ['Report date', new Date().toISOString()]],
     summary: [
-      'Verdict: ' + (failed.length ? 'Violations flagged' : 'Needs review'),
+      'Verdict: ' + (failed.length ? 'Violations flagged' : signoff.allDeclarationsRead ? 'Declaration reading complete' : 'Needs review'),
       ...(['timeout', 'error'].includes(scan.geminiStatus)
         ? ['AI reader unavailable. Showing OCR results only.'] : []),
       ...(!failed.length && signoff.allDeclarationsRead ? ['All Rule 6 declarations read. Pending officer sign-off.'] : []),
@@ -247,13 +247,13 @@ const generatePdf = async (scan, violations, generatedBy) => {
   const buffer = await buildPdfBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.pdf`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 7, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 8, scanId: scan._id, fileUrl: result.secure_url, format: 'pdf', generatedBy, generatedAt });
 };
 const generateDocx = async (scan, violations, generatedBy) => {
   const generatedAt = new Date();
   const buffer = await buildDocxBuffer(scan, violations, { viewerId: generatedBy });
   const filename = `report-${scan._id}-${Date.now()}.docx`;
   const result = await uploadRaw(buffer, filename);
-  return Report.create({ templateVersion: 7, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
+  return Report.create({ templateVersion: 8, scanId: scan._id, fileUrl: result.secure_url, format: 'docx', generatedBy, generatedAt });
 };
 module.exports = { generatePdf, generateDocx, buildPdfBuffer, buildDocxBuffer };

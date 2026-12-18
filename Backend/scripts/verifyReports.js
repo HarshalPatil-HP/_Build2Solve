@@ -100,7 +100,8 @@ async function main() {
       assert.equal(unwrapped.split(notice).length - 1, ['timeout', 'error'].includes(name) ? 1 : 0);
       const flagged = name === 'visible-mrp-fail';
       assert.equal(unwrapped.includes('Verdict: Violations flagged'), flagged);
-      assert.equal(unwrapped.includes('Verdict: Needs review'), !flagged);
+      assert.equal(unwrapped.includes('Verdict: Needs review'), !flagged && name !== 'all-read');
+      assert.equal(unwrapped.includes('Verdict: Declaration reading complete'), name === 'all-read');
       if (flagged) assert(unwrapped.includes('Rs 0') && unwrapped.includes('Mock failed check'));
       if (name === 'hidden-font-fail') assert(!unwrapped.includes('Mock failed check'));
       assert.equal(unwrapped.includes('Confirmed by 2 readers'), name === 'agreement');

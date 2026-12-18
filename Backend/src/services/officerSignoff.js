@@ -6,7 +6,7 @@ const cues = {
   mrp: /\bm\.?r\.?p\b|\brs\b|₹/,
   mfgDate: /\b(?:mfd|mfg|pkd|packed\s+on|manufactured\s+on|manufacturing\s+date)\b/,
   manufacturer: /\b(?:manufactured|marketed|packed)\s+by\b/,
-  consumerCare: /\b(?:call|e-?mail|consumer\s+care)\b/,
+  consumerCare: /\b(?:call|e-?mail|consumer\s+(?:care|services?)|customer\s+care|helpline|toll[ -]?free)\b/,
   genericName: /\b(?:generic\s+name|name of (?:the )?(?:commodity|product)|product name|proprietary food)\b/,
   countryOfOrigin: /\b(?:country of origin|made in)\b/,
 };
@@ -15,12 +15,25 @@ const cues = {
 const tokens = {
   netQuantity: /(?<![\w.,+-])\d+(?:\.\d+)?\s*(?:kg|gms?|g|ml|l)\b/g,
   mrp: /(?<![\w.,+-])\d+(?:\.\d{1,2})?(?!\w|[.,]\d)/g,
-  mfgDate: /(?<![\w/-])(?:\d{1,2}[/-]\d{1,2}[/-](?:\d{2}|\d{4})|\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}[-/]\d{4}|[a-z]+[ -]*\d{4})(?![\w/-])/g,
+  mfgDate: /(?<![\w/-])(?:\d{1,2}[\s.-]*[a-z]{3}[\s.-]*(?:\d{2}|\d{4})|\d{1,2}[/-]\d{1,2}[/-](?:\d{2}|\d{4})|\d{4}[-/]\d{1,2}(?:[-/]\d{1,2})?|\d{1,2}[-/]\d{4}|[a-z]+[ -]*\d{4})(?![\w/-])/g,
 };
 
-function supportedReading(name, value, quote) {
+// An exact standalone commodity term can be the whole declaration.
+// Never treat a brand, ingredient list or arbitrary AI text as a generic name.
+const commodity = /^(?:namkeen|bhujia|potato chips|biscuits?|cookies|wheat flour|atta|rice|oats|sugar|salt|tea|coffee|milk powder|soap|shampoo|toothpaste)$/i;
+
+function supportedReading(name, value, quote, scan, panel) {
   const text = normalize(quote);
   const cue = cues[name].exec(text);
+  if (!cue && name === 'genericName') return text === normalize(value) && commodity.test(text);
+  if (!cue && name === 'consumerCare' && Number.isInteger(panel)) {
+    // A phone-only quote needs a contact heading on the very same OCR panel.
+    const page = (scan.ocrRawText || '').split(/^--- Image \d+ ---\r?$/m)[panel + 1];
+    const phone = canonical(name, value);
+    return !!page && /\b(?:consumer\s+(?:care|services?)|customer\s+care|helpline|toll[ -]?free)\b/i.test(page)
+      && /^(?:\+?91)?[6-9]\d{9}$|^1800\d{6,7}$/.test(phone)
+      && canonical(name, text) === phone;
+  }
   if (!cue) return false;
   if (name === 'consumerCare') {
     const contact = /[\w.+-]+@[\w.-]+\.[a-z]{2,}|\+?\d(?:[ ()-]*\d){6,14}\b/;
@@ -87,7 +100,7 @@ function reading(field, scan) {
   if (panel != null && (!Number.isInteger(panel) || panel < 0 ||
       (scan.contractImages?.length && panel >= scan.contractImages.length))) return result;
   if (readBy === 'both' && field.imageIndex != null && field.imageIndex !== panel) return result;
-  if (supportedReading(fieldName, candidate, evidence.quote)) result.effectiveStatus = 'pass';
+  if (supportedReading(fieldName, candidate, evidence.quote, scan, panel)) result.effectiveStatus = 'pass';
   return result;
 }
 

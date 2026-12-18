@@ -1,5 +1,13 @@
 ## Done and verified
 
+- Replayed the saved four-panel Balaji scan through projectReadings and the React
+  Result card in memory. Six declarations read, zero needing attention, six pass
+  labels and all six values visible. Officer sign-off and physical checks remain.
+- Backend node scripts/verifyConfirm.js checked same-panel phone context, standalone
+  commodity names and compact PKD dates. node scripts/verifyReports.js passed the
+  all-read PDF/DOCX case. Frontend node scripts/verifyScanRendering.mjs and build
+  passed. Fresh Gemini output and browser rehearsal after this change are UNTESTED.
+
 - [Short classroom demo guide](docs/DEMO_QUICKSTART.md). Stay on task/adaptive-ocr.
 - Seven standalone Gemini sample requests returned HTTP 200 (5.31–9.30 s each).
   The first three returned 100g, 94g and 10 kg. Sideways test2 returned 118 g,
