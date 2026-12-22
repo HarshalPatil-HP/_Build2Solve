@@ -8,7 +8,7 @@ const DEFAULT_PATTERNS = {
   netQuantity: /\d+(\.\d+)?\s?(g|kg|ml|l|gm|gms)\b/i,
   // Bare digit runs are deliberately excluded: they could be a FSSAI licence
   // or consumer-care number, not a manufacture/batch date.
-  mfgDate: /\b(?:\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{1,2}[\/-]\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[ \t-]*\d{4})\b/i,
+  mfgDate: /\b(?:\d{1,2}[ .-]*[a-z]{3}[ .-]*(?:\d{2}|\d{4})|\d{1,2}[\/-]\d{1,2}[\/-]\d{2,4}|\d{1,2}[\/-]\d{4}|(?:Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|Jun(?:e)?|Jul(?:y)?|Aug(?:ust)?|Sep(?:tember)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)[ \t-]*\d{4})\b/i,
   // Anchor both phone and email to consumer-contact text on the label.
   consumerCare: /\b(?:(?:or[ \t]*)?call[ \t]*us[ \t]*at(?=\d)|call(?:\s+us)?|email(?:\s+us)?|feedback|consumer\s+(?:care|services?)|customer\s+care|contact|phone|tel(?:ephone)?)\s*(?:us\s+)?(?:at\s+)?[:.\-]?\s*([\w.%+-]+@[\w-]+(?:\.[\w-]+)*\.[a-z]{2,}\b|(?:1800(?:[ \t-]*\d){6}|[6-9](?:[ \t-]*\d){9})(?![ \t-]*\d))/i,
   genericName: /(?:generic\s+name|commodity|product\s+name|item\s+name|proprietary\s+food)(?:\s*[:\-–—]\s*|\s+)[a-z][a-z0-9 ,&()\-]{2,80}/i,

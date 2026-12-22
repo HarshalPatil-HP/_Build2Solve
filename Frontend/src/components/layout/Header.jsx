@@ -29,7 +29,7 @@ export default function Header({ onMenuClick, showUserChrome }) {
           </button>
         ) : null}
 
-        <Link to="/" className="flex items-center gap-3">
+        <Link to="/" className="flex min-w-0 items-center gap-2 sm:gap-3">
           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-white shadow-xs">
             <Shield className="h-6 w-6 text-accent-saffron" />
           </div>
@@ -37,17 +37,17 @@ export default function Header({ onMenuClick, showUserChrome }) {
             <p className="truncate text-sm font-bold tracking-tight text-primary md:text-base">
               {APP_NAME}
             </p>
-            <p className="truncate text-xs font-medium text-text-secondary">
+            <p className="hidden truncate text-xs font-medium text-text-secondary sm:block">
               MCA semester project · Label compliance assistant
             </p>
           </div>
         </Link>
 
-        <div className="ml-auto flex items-center gap-3">
+        <div className="ml-auto flex shrink-0 items-center gap-3">
           {showUserChrome && user ? (
             <>
               <div className="hidden text-right sm:block">
-                <p className="text-sm font-semibold text-text-primary leading-tight">{user.name}</p>
+                <p className="max-w-40 truncate text-sm font-semibold text-text-primary leading-tight">{user.name}</p>
                 <div className="flex justify-end gap-1 mt-0.5">
                   <StatusPill status={user.role === 'inspector' ? (user.status || 'active') : user.role} />
                 </div>
@@ -56,6 +56,7 @@ export default function Header({ onMenuClick, showUserChrome }) {
               <button
                 type="button"
                 onClick={handleLogout}
+                aria-label="Log out"
                 className="flex items-center gap-2 rounded-lg border border-border px-3 py-1.5 text-sm font-medium text-text-secondary hover:bg-red-50 hover:text-status-non-compliant transition-colors"
               >
                 <LogOut className="h-4 w-4" />

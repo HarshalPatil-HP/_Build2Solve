@@ -102,6 +102,9 @@ async function verifyExtraction() {
     assert.equal(junk.fields.mfgDate, null);
     assert.equal((await extract('M.R.P. Rs 85.00')).fields.mrp, 'M.R.P. Rs 85.00');
     assert.equal((await extract('MFD: Jan 2026')).fields.mfgDate, 'Jan 2026');
+    assert.equal((await extract('PKD.: 11DEC26')).fields.mfgDate, '11DEC26');
+    assert.equal((await extract('EXPIRY DATE: 11DEC26')).fields.mfgDate, null);
+    assert.equal((await extract('MFD 31FEB26')).fields.mfgDate, null);
     assert.equal((await extract('Net Qt. 925 g')).fields.netQuantity, '925 g');
     assert.equal((await extract('Net Qt. 9258')).fields.netQuantity, null);
     assert.equal((await extract('MKT.BY Example Foods Ltd.')).fields.manufacturer, 'Example Foods Ltd.');

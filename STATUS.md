@@ -1,5 +1,14 @@
 ## Done and verified
 
+- Local OCR with seeded patterns and no cloud readers recovered 24 g, MRP 5.00
+  and PKD 11DEC26 on the four Balaji panels in 28.6 s including panel OCR and
+  recovery. This is a regression sample used during development. It does not
+  measure general accuracy or end-to-end website latency. Samrat reads 10 kg.
+  Backend npm run test:core and node scripts/verifyRecovery.js passed.
+- Production build in local Edge showed zero horizontal page overflow on /,
+  /try and /auth at 320, 360, 390, 768 and 1366 px. Live services, Docker and
+  hosted performance for this change remain UNTESTED.
+
 - Deployment checks on Node 22. Frontend lint, temporary production build and eight
   verify scripts passed. Backend test:core, verifyDeployment, verifyGuest, verifyReports,
   verifyGeminiPipeline, verifyWorkflow and verifyOcrSession passed offline.
