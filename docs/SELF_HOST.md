@@ -31,6 +31,13 @@ docker run --rm --env-file /etc/sahiscan/runtime.env -p 127.0.0.1:5000:5000 sahi
 
 Use internal port 5000 for this example. Only expose a TLS reverse proxy after approval. Allow multipart requests up to 22 MiB and a proxy response timeout above the client's 180 seconds. Limit login attempts and simultaneous uploads at the proxy. Monitor memory, OCR time, Cloudinary time and Gemini timeouts. The health route only checks the running process.
 
+Use GET /api/health for liveness and GET /api/health/ready for routing traffic.
+Readiness returns 503 while MongoDB is disconnected. It does not check external readers or storage.
+The application limits login to 30 attempts and signup to 10 per IP per ten minutes per process.
+Set TRUST_PROXY_HOP to 1 only behind exactly one trusted proxy that overwrites X-Forwarded-For
+and blocks direct access to Express. Otherwise leave it unset. Enforce shared limits at the
+edge when running multiple replicas.
+
 ## Before release
 
 Keep staging access restricted. Test login, a real label, a blank photo, History, mismatch persistence, reports and admin access with dedicated accounts. Compare extracted values with the actual packaging. Verify Gemini fallback and measure slow-network performance. Test concurrent requests before sizing the host. Keep the previous image and an Atlas backup for rollback. No production release or data migration is part of this preparation.

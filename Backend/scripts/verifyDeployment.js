@@ -28,6 +28,21 @@ async function verify() {
     }
     assert.equal((await get('/assets/' + scripts[0])).status, 200);
     assert.equal((await (await get('/api/health')).json()).data.status, 'ok');
+    const ready = await get('/api/health/ready');
+    assert.equal(ready.status, 503);
+    assert.equal(ready.headers.get('cache-control'), 'no-store');
+    assert.deepEqual(await ready.json(), { ready: false });
+    // Empty bodies fail validation before any database call.
+    for (const [path, limit] of [['signup', 10], ['login', 30]]) {
+      for (let i = 0; i <= limit; i++) {
+        const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/auth/' + path, {
+          method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}',
+        });
+        assert.equal(response.status, i === limit ? 429 : 400);
+        if (i === limit) assert.equal((await response.json()).code, 'AUTH_LIMIT');
+      }
+    }
+    console.log('PASS: readiness offline, private API caching, separate auth limits');
     const missing = await get('/api/unknown');
     assert.equal(missing.status, 404);
     assert.equal((await missing.json()).success, false);
@@ -37,4 +52,8 @@ async function verify() {
     server.close();
   }
 }
-verify().catch(error => { console.error('Deployment check failed', error.name, error.code); process.exitCode = 1; });
+verify().catch(error => {
+  const line = error.stack?.match(/verifyDeployment\.js:(\d+)/)?.[1];
+  console.error('Deployment check failed', error.name, error.code, 'line', line);
+  process.exitCode = 1;
+});

@@ -11,6 +11,12 @@ const { errorHandler } = require('./middleware');
 const { ApiError } = require('./utils');
 
 const app = express();
+// Enable only behind a trusted proxy which overwrites forwarded client IPs.
+if (process.env.TRUST_PROXY_HOP === '1') app.set('trust proxy', 1);
+app.use('/api', (req, res, next) => {
+  res.set('Cache-Control', 'no-store');
+  next();
+});
 
 app.use(helmet({
   contentSecurityPolicy: { directives: {

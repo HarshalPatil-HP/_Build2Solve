@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const configured = import.meta.env.VITE_API_BASE_URL;
+const configured = import.meta.env.DEV ? import.meta.env.VITE_API_BASE_URL : undefined;
 const local = !configured || /^http:\/\/(?:localhost|127\.0\.0\.1):5000\/api\/?$/.test(configured);
 const API_BASE_URL = import.meta.env.PROD || local ? '/api' : configured;
 

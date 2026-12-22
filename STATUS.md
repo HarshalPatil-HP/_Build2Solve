@@ -1,5 +1,12 @@
 ## Done and verified
 
+- Deployment checks on Node 22. Frontend lint, temporary production build and eight
+  verify scripts passed. Backend test:core, verifyDeployment, verifyGuest, verifyReports,
+  verifyGeminiPipeline, verifyWorkflow and verifyOcrSession passed offline.
+  npm audit --omit=dev reported zero findings in both folders. Login and registration
+  limits are process-local. See docs/SELF_HOST.md for readiness and proxy settings.
+  Docker, live provider scans and public hosting remain UNTESTED for this revision.
+
 - Four local Balaji panels via readPanels, sequential vs automatic parallel OCR
   took 36.498 s vs 26.363 s with identical output. End-to-end latency UNTESTED.
   Backend node scripts/verifyOcrSession.js passed ordering, concurrency and cleanup.

@@ -4,9 +4,19 @@ const { validate, authenticate, authorize } = require('../middleware');
 const { signupSchema, loginSchema, staffSignupSchema } = require('../validators/auth.validator');
 
 const router = Router();
+const { rateLimit } = require('express-rate-limit');
 
-router.post('/signup', validate(signupSchema), signup);
-router.post('/login', validate(loginSchema), login);
+// Keep registration attempts separate from sign-ins on shared networks.
+function authLimit(limit) {
+  return rateLimit({
+    windowMs: 10 * 60 * 1000, limit,
+    standardHeaders: 'draft-7', legacyHeaders: false,
+    message: { success: false, code: 'AUTH_LIMIT', message: 'Too many attempts. Please try again later.' },
+  });
+}
+
+router.post('/signup', authLimit(10), validate(signupSchema), signup);
+router.post('/login', authLimit(30), validate(loginSchema), login);
 router.post('/staff', authenticate, authorize(['admin']), validate(staffSignupSchema), createStaff);
 
 const { approval } = require('../validators/workflow.validator');

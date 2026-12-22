@@ -1,4 +1,7 @@
 const errorHandler = (err, req, res, next) => {
+  if (['LIMIT_FILE_COUNT', 'LIMIT_FIELD_COUNT', 'LIMIT_FIELD_VALUE'].includes(err.code)) {
+    return res.status(400).json({ success: false, code: 'UPLOAD_LIMIT', message: 'Use up to four photos and shorter form fields.' });
+  }
   if (err.code === 'LIMIT_FILE_SIZE') {
     return res.status(400).json({ success: false, message: 'File too large. Max 5MB.', code: 'FILE_TOO_LARGE' });
   }
