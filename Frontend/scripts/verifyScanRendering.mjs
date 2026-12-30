@@ -72,6 +72,19 @@ try {
   assert.match(failed, /Violations flagged.*MRP.*>fail</s);
   assert.match(render({}), /Needs review/);
   assert.doesNotMatch(render({}), /AI suggestion, verify|AI review required/);
+  const threePassed = render({ fields: [
+    { fieldName: 'mrp', value: 'Rs.35', ruleStatus: 'pass' },
+    { fieldName: 'manufacturer', value: 'PepsiCo India Holdings Pvt. Ltd.', ruleStatus: 'pass' },
+    { fieldName: 'consumerCare', value: '1800 123 4567', ruleStatus: 'pass' },
+    { fieldName: 'genericName', ruleStatus: 'needs-review' },
+    { fieldName: 'netQuantity', ruleStatus: 'needs-review' },
+    { fieldName: 'mfgDate', ruleStatus: 'needs-review' },
+    { fieldName: 'countryOfOrigin', ruleStatus: 'exempt' },
+  ] });
+  assert.match(threePassed, /Needs review/);
+  assert.match(threePassed, /3 declarations passed/);
+  assert.match(threePassed, /3 need attention/);
+  assert.doesNotMatch(threePassed, /Declaration reading complete/);
   console.log('PASS: Result shows quoted advice, suppresses green while pending and retains violations');
   const suggestion = { fieldName: 'netQuantity', aiSuggestion: '100g', evidence: { quote: 'NET WT 100g' },
     ruleStatus: 'needs-review', status: 'needs-review', reviewRequired: true };
