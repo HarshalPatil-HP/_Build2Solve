@@ -13,7 +13,10 @@ try {
   client.defaults.adapter = async config => {
     requests.push(config.url);
     const page = Number(new URL(config.url, 'http://localhost').searchParams.get('page'));
-    const rows = page === 1 ? Array.from({ length: 10 }, (_, i) => ({ ...scan, _id: 'scan-' + i })) :
+    const rows = page === 1 ? Array.from({ length: 10 }, (_, i) => ({
+      ...scan, _id: 'scan-' + i,
+      ...(i === 1 ? { signoff: { allDeclarationsRead: true } } : {}),
+    })) :
       [{ ...scan, _id: undefined, productId: null }, { _id: 'scan-12', productId: null }];
     const data = { data: empty ? [] : rows, page, totalCount: empty ? 0 : 12, totalPages: empty ? 1 : 2 };
     return { status: 200, config, data: { statusCode: 200, success: true, message: 'Success', data } };
@@ -26,6 +29,9 @@ try {
   assert.equal(first.totalCount, 12);
   assert.equal(first.rows[0].name, 'Rice');
   assert.equal(first.rows[0].overallStatus, 'needs-review');
+  assert.equal(first.rows[0].declarationsRead, false);
+  assert.equal(first.rows[1].declarationsRead, true);
+  assert.equal(first.rows[1].overallStatus, 'needs-review');
   const second = await loadHistoryPage(2);
   assert.equal(second.rows.length, 2);
   assert.equal(second.rows[0].scanId, null);

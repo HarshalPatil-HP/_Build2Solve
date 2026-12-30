@@ -139,6 +139,11 @@ export default function HistoryPage() {
                   <div className="space-y-1 min-w-0">
                     <div className="flex items-center gap-2">
                       <h4 className="text-sm font-bold text-text-primary truncate">{name}</h4>
+                      {s.declarationsRead && (
+                        <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-1 text-xs font-semibold text-emerald-800">
+                          Declarations read
+                        </span>
+                      )}
                       <StatusPill status={s.overallStatus} />
                     </div>
                     <div className="flex items-center gap-3 text-[11px] text-text-secondary">

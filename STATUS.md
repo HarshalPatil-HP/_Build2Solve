@@ -1,5 +1,9 @@
 ## Done and verified
 
+- History now shows a separate green “Declarations read” indicator when the
+  response says all Rule 6 declarations have been read. The stored overall
+  verdict remains alongside it. Frontend offline history verification passed.
+
 - Local OCR with seeded patterns and no cloud readers recovered 24 g, MRP 5.00
   and PKD 11DEC26 on the four Balaji panels in 28.6 s including panel OCR and
   recovery. This is a regression sample used during development. It does not

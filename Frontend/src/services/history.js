@@ -8,9 +8,13 @@ export async function loadHistoryPage(page) {
       throw new Error('Unexpected scan history response.');
     }
     const rows = data.data.map(scan => {
-      const { scanId, fields, images, category, overallStatus } = adaptScanResponse(scan);
+      const { scanId, fields, images, category, overallStatus, signoff } = adaptScanResponse(scan);
       const name = scan.productId?.name || getScanField(fields, 'genericName').value || 'Product unavailable';
-      return { scanId, name, category, overallStatus, createdAt: scan.createdAt, imageThumb: images[0]?.url };
+      return {
+        scanId, name, category, overallStatus,
+        declarationsRead: signoff?.allDeclarationsRead === true,
+        createdAt: scan.createdAt, imageThumb: images[0]?.url,
+      };
     });
     return { rows, totalPages: data.totalPages, totalCount: data.totalCount };
   } catch (error) {
