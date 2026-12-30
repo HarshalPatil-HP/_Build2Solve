@@ -12,9 +12,6 @@ export default function PublicShell() {
       <main className="mx-auto max-w-6xl px-4 py-8 flex-1 w-full">
         <Outlet />
       </main>
-      <footer className="border-t border-border bg-surface px-4 py-6 text-center text-xs text-text-secondary">
-        SahiScan · AI findings are advisory and must be verified by an inspector.
-      </footer>
     </div>
   );
 }

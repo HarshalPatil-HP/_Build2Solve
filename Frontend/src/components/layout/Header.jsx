@@ -37,9 +37,6 @@ export default function Header({ onMenuClick, showUserChrome }) {
             <p className="truncate text-sm font-bold tracking-tight text-primary md:text-base">
               {APP_NAME}
             </p>
-            <p className="hidden truncate text-xs font-medium text-text-secondary sm:block">
-              MCA semester project · Label compliance assistant
-            </p>
           </div>
         </Link>
 

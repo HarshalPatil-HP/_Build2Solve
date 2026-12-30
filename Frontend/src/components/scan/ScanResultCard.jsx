@@ -75,7 +75,7 @@ export default function ScanResultCard({ scanData, hideReports = false, role, on
     title: 'Declaration reading complete',
     subtitle: 'All Rule 6 declarations read. Pending officer sign-off.',
   } : {
-    bg: 'bg-slate-800 text-white',
+    bg: `${count >= 3 ? 'bg-emerald-800' : 'bg-slate-800'} text-white`,
     icon: <AlertTriangle className="h-6 w-6" />,
     title: 'Needs review',
     subtitle: 'Check the outstanding declarations against the label.',
@@ -220,7 +220,6 @@ export default function ScanResultCard({ scanData, hideReports = false, role, on
           </div>
         </div>
       </div>
-      <footer className="border-t border-border pt-4 text-center text-sm text-text-secondary">AI findings are advisory and must be verified by an inspector.</footer>
     </div>
   );
 }

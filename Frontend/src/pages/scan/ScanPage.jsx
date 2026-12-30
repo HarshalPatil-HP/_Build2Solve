@@ -166,6 +166,9 @@ export default function ScanPage({ guest = false }) {
           <span>Scan with Gemini and OCR ({images.length} panels)</span>
         </button>
       </form>
+      <footer className="mt-4 text-center text-xs text-text-secondary">
+        AI findings are advisory and must be verified by an inspector.
+      </footer>
     </div>
   );
 }

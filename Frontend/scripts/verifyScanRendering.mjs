@@ -14,6 +14,7 @@ try {
   assert.match(page, /Scan with Gemini and OCR/);
   assert.match(page, /Scanning sends all label photos to Google Gemini/);
   assert.match(page, /Do not upload personal or confidential photos/);
+  assert.match(page, /AI findings are advisory and must be verified by an inspector/);
   console.log('PASS: Gemini scan button and privacy notice without separate checkbox');
   const { default: Row } = await server.ssrLoadModule('/src/components/scan/FieldStatusRow.jsx');
   for (const status of [undefined, null, '', 'unknown', 'exempt']) {
@@ -72,6 +73,21 @@ try {
   assert.match(failed, /Violations flagged.*MRP.*>fail</s);
   assert.match(render({}), /Needs review/);
   assert.doesNotMatch(render({}), /AI suggestion, verify|AI review required/);
+  const twoPassed = render({ fields: [
+    { fieldName: 'mrp', value: 'Rs.35', ruleStatus: 'pass' },
+    { fieldName: 'manufacturer', value: 'PepsiCo India Holdings Pvt. Ltd.', ruleStatus: 'pass' },
+    { fieldName: 'consumerCare', ruleStatus: 'needs-review' },
+  ] });
+  assert.match(twoPassed, /bg-slate-800/);
+  const threePassed = render({ fields: [
+    { fieldName: 'mrp', value: 'Rs.35', ruleStatus: 'pass' },
+    { fieldName: 'manufacturer', value: 'PepsiCo India Holdings Pvt. Ltd.', ruleStatus: 'pass' },
+    { fieldName: 'consumerCare', value: '1800 123 4567', ruleStatus: 'pass' },
+    { fieldName: 'genericName', ruleStatus: 'needs-review' },
+  ] });
+  assert.match(threePassed, /bg-emerald-800/);
+  assert.match(threePassed, /Needs review/);
+  assert.match(threePassed, /3 declarations read, 4 need attention/);
   console.log('PASS: Result shows quoted advice, suppresses green while pending and retains violations');
   const suggestion = { fieldName: 'netQuantity', aiSuggestion: '100g', evidence: { quote: 'NET WT 100g' },
     ruleStatus: 'needs-review', status: 'needs-review', reviewRequired: true };
