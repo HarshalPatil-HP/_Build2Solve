@@ -93,6 +93,16 @@ export default function ScanResultCard({ scanData, hideReports = false, role, on
           <div>
             <h2 className="text-xl font-extrabold">{banner.title}</h2>
             <p className="text-xs text-white/90">{banner.subtitle}</p>
+            {!allRead && (count > 0 || attention > 0) && (
+              <div className="mt-2 flex flex-wrap gap-2" aria-label="Declaration reading summary">
+                {count > 0 && <span className="rounded-full bg-emerald-100 px-2.5 py-1 text-xs font-bold text-emerald-950">
+                  {count} declaration{count === 1 ? '' : 's'} passed
+                </span>}
+                {attention > 0 && <span className="rounded-full bg-amber-100 px-2.5 py-1 text-xs font-bold text-amber-950">
+                  {attention} need attention
+                </span>}
+              </div>
+            )}
             {['timeout', 'error'].includes(geminiStatus) && (
               <p className="mt-2 text-sm">AI reader unavailable. Showing OCR results only.</p>
             )}

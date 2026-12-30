@@ -1,6 +1,7 @@
 ## Done and verified
 
 - On `task/scan-brand-progress`, removed the “MCA semester project” header subtitle and moved the advisory sentence to the scan page only. Unresolved results use a green banner when at least three declarations pass; visible failures still take the red banner. `npm run lint` completed with existing warnings, `node scripts/verifyScanRendering.mjs` passed, and `npm run build` passed. Browser check UNTESTED.
+- On `task/result-banner-progress`, a partial read now shows a green “N declarations passed” chip and an amber “M need attention” chip. The overall “Needs review” banner stays amber until all declarations are accounted for. Frontend `npm run lint` completed with existing warnings, `node scripts/verifyScanRendering.mjs` passed, and `npm run build` passed. Browser check UNTESTED.
 
 - History now shows a separate green “Declarations read” indicator when the
   response says all Rule 6 declarations have been read. The stored overall

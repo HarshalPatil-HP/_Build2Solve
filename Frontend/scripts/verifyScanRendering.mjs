@@ -77,6 +77,10 @@ try {
     { fieldName: 'mrp', value: 'Rs.35', ruleStatus: 'pass' },
     { fieldName: 'manufacturer', value: 'PepsiCo India Holdings Pvt. Ltd.', ruleStatus: 'pass' },
     { fieldName: 'consumerCare', ruleStatus: 'needs-review' },
+    { fieldName: 'genericName', ruleStatus: 'needs-review' },
+    { fieldName: 'netQuantity', ruleStatus: 'needs-review' },
+    { fieldName: 'mfgDate', ruleStatus: 'needs-review' },
+    { fieldName: 'countryOfOrigin', ruleStatus: 'needs-review' },
   ] });
   assert.match(twoPassed, /bg-slate-800/);
   const threePassed = render({ fields: [
@@ -84,10 +88,16 @@ try {
     { fieldName: 'manufacturer', value: 'PepsiCo India Holdings Pvt. Ltd.', ruleStatus: 'pass' },
     { fieldName: 'consumerCare', value: '1800 123 4567', ruleStatus: 'pass' },
     { fieldName: 'genericName', ruleStatus: 'needs-review' },
+    { fieldName: 'netQuantity', ruleStatus: 'needs-review' },
+    { fieldName: 'mfgDate', ruleStatus: 'needs-review' },
+    { fieldName: 'countryOfOrigin', ruleStatus: 'exempt' },
   ] });
-  assert.match(threePassed, /bg-emerald-800/);
   assert.match(threePassed, /Needs review/);
-  assert.match(threePassed, /3 declarations read, 4 need attention/);
+  assert.match(threePassed, /3 declarations passed/);
+  assert.match(threePassed, /3 need attention/);
+  assert.doesNotMatch(threePassed, /Declaration reading complete/);
+  assert.match(threePassed, /bg-emerald-800/);
+  assert.match(threePassed, /3 declarations read, 3 need attention/);
   console.log('PASS: Result shows quoted advice, suppresses green while pending and retains violations');
   const suggestion = { fieldName: 'netQuantity', aiSuggestion: '100g', evidence: { quote: 'NET WT 100g' },
     ruleStatus: 'needs-review', status: 'needs-review', reviewRequired: true };
